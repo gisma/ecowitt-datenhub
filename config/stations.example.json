@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "stations": [
+    {"id": "beispiel-wiese", "name": "Beispiel Wiese – keine reale Station", "enabled": false, "fields": "all"},
+    {"id": "beispiel-wald", "name": "Beispiel Wald – keine reale Station", "enabled": false, "fields": "temp_ch1,soil_ch1"}
+  ]
+}

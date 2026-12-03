@@ -1,0 +1,61 @@
+name: Wetterdaten abrufen
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: ecowitt-datenabruf
+  cancel-in-progress: false
+jobs:
+  collect:
+    # Erst nach Einrichtung aktivieren. Manueller Start dient der ersten Prüfung.
+    if: vars.ECOWITT_HUB_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Lokale Tests
+        run: python -m unittest discover -s tests -v
+      - name: Letzten veröffentlichten Datenstand laden
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/previous" "$RUNNER_TEMP/ecowitt-data" "$RUNNER_TEMP/exports"
+          gh release list --limit 100 --json tagName,isDraft --jq '[.[] | select(.isDraft == false and (.tagName | startswith("data-")))][0].tagName // ""' > "$RUNNER_TEMP/tag.txt"
+          hub_previous_tag="$(cat "$RUNNER_TEMP/tag.txt")"
+          if [ -n "$hub_previous_tag" ]; then
+            gh release download "$hub_previous_tag" --pattern '*.zip' --pattern hub-index.json --dir "$RUNNER_TEMP/previous"
+            python -m ecowitt_hub wiederherstellen --paketordner "$RUNNER_TEMP/previous" --data-root "$RUNNER_TEMP/ecowitt-data"
+          fi
+      - name: Zwei vollständige UTC-Tage abrufen
+        env:
+          ECOWITT_APPLICATION_KEY: ${{ secrets.ECOWITT_APPLICATION_KEY }}
+          ECOWITT_API_KEY: ${{ secrets.ECOWITT_API_KEY }}
+          ECOWITT_DEVICES_JSON: ${{ secrets.ECOWITT_DEVICES_JSON }}
+        run: python -m ecowitt_hub abrufen --tage 2 --cycle 5min --data-root "$RUNNER_TEMP/ecowitt-data"
+      - name: Stationspakete mit Prüfsummen erstellen
+        run: python -m ecowitt_hub pakete --data-root "$RUNNER_TEMP/ecowitt-data" --paketordner "$RUNNER_TEMP/exports"
+      - name: Neuen Datenstand veröffentlichen
+        shell: bash
+        run: |
+          set -euo pipefail
+          hub_release_tag="data-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          printf '%s\n' 'Ecowitt-Stationsarchive. ZIP je Station und Kalenderjahr; Originalantworten und abgeleitete UTC-Tabellen mit Prüfsummen. Kein Klassifikations- oder Validierungsnachweis.' > "$RUNNER_TEMP/notes.md"
+          gh release create "$hub_release_tag" "$RUNNER_TEMP/exports/"* --draft --target "$GITHUB_SHA" --title "Wetterdaten $hub_release_tag" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release edit "$hub_release_tag" --draft=false --latest
+      - name: Bei Fehlern bereits empfangene Originale sichern
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecowitt-unvollstaendiger-abruf-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ecowitt-data
+          if-no-files-found: ignore
+          retention-days: 7

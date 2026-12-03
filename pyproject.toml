@@ -1,0 +1,12 @@
+[project]
+name = "ecowitt-datenhub"
+version = "0.1.0"
+description = "Stationsweise Archivierung von Wetterdaten aus der offiziellen Ecowitt-API"
+requires-python = ">=3.11"
+license = "MIT"
+
+[project.scripts]
+ecowitt-hub = "ecowitt_hub.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["ecowitt_hub*"]
