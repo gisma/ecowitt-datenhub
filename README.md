@@ -51,3 +51,11 @@ Die Tests verwenden ausschließlich synthetische API-Antworten. Die GitHub-Testm
 Die API-Anbindung ist ein neuer Adapter. Sie nutzt weder Kursdaten noch TLS-/RF-/PALM-Rechenlogik. Das Kursrepo `winterwald-palm` bleibt davon getrennt und kann später ausgewählte Datenpakete verwenden.
 
 Quellen: [Ecowitt API](https://doctest.ecowitt.net/), [Historische Daten](https://doctest.ecowitt.net/device-data-api/getting-device-history-data), [Geräteliste](https://doctest.ecowitt.net/device-data-api/getting-device-list), [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
+
+## Trennung zwischen Worker und Projekten
+
+- **Worker in diesem Repo:** ruft Ecowitt ab, archiviert alle konfigurierten Stationen oder gezielt eine Station und veröffentlicht Datenstände.
+- **Downloadclient aus diesem Repo:** wird einmal als WHL installiert und lädt eine explizit gewählte Station aus einem Datenstand. Er greift nicht auf das Ecowitt-Konto zu.
+- **Kurs-/Analyseprojekte:** speichern nur ihre Stationsauswahl und rufen den Client auf. Für eine andere Station ändern sie die Auswahl; der Hub-Code wird nicht kopiert.
+
+Der manuelle Worker-Start auf GitHub unterstützt die Stations-ID und einen gezielten Nachabrufzeitraum. Der tägliche Lauf bearbeitet weiterhin alle aktiven Stationen. [Worker bedienen](docs/github.md#worker-für-eine-einzelne-station-aufrufen) · [Client aus anderen Projekten aufrufen](docs/downloads.md#aus-einem-anderen-projekt-gezielt-laden).

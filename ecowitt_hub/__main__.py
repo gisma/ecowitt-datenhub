@@ -226,7 +226,11 @@ def menu(args, config):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['menue', 'einrichten', 'station-hinzufuegen', 'geraete', 'abrufen', 'status', 'pakete', 'wiederherstellen'])
+    parser.add_argument('command', choices=['menue', 'einrichten', 'station-hinzufuegen', 'geraete', 'abrufen', 'status', 'pakete', 'wiederherstellen', 'laden'])
+    parser.add_argument('--repository')
+    parser.add_argument('--release', default='latest')
+    parser.add_argument('--jahr', action='append', default=[])
+    parser.add_argument('--aktualisieren', action='store_true')
     parser.add_argument('--config', type=Path, default=CONFIG)
     parser.add_argument('--settings', type=Path, default=settings_path())
     parser.add_argument('--data-root')
@@ -238,6 +242,14 @@ def main(argv=None):
     parser.add_argument('--paketordner', type=Path)
     args = parser.parse_args(argv)
     try:
+        if args.command == 'laden':
+            from .download import load_project
+            if not args.repository or not args.station or not args.data_root:
+                raise HubError('Für laden werden --repository, --station und --data-root benötigt.')
+            result = load_project(args.repository, [args.station], args.jahr, args.data_root,
+                                  release=args.release, update=args.aktualisieren)
+            print(f'Datenstand {result["release"]}: {result["snapshot_dir"]}')
+            return 0
         config = settings(args.settings)
         if args.command == 'menue':
             menu(args, config)

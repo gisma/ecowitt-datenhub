@@ -12,3 +12,25 @@ Du brauchst als Datennutzer keine Ecowitt-Schlüssel.
 Für einen vollständigen Bestand über mehrere Jahre lädst du die entsprechenden Jahrespakete. Änderungen des Stationsorts, Messhöhen und Sensorkanäle entnimmst du der Felddokumentation. Die gemessenen Temperaturen müssen nicht von einer Website abgetippt werden.
 
 Bei einem privaten Datenrepo benötigst du GitHub-Leserechte. Diese sind von den Ecowitt-Schlüsseln unabhängig.
+
+## Aus einem anderen Projekt gezielt laden
+
+Einmal den Hub-Client aus dem Code-Release herunterladen und installieren. Die Datei heißt `ecowitt_datenhub-0.1.0-py3-none-any.whl`. Sie enthält Python-Code, keine Zugangsdaten und keine Messreihen.
+
+```text
+py -3 -m pip install --user --no-deps PFAD-ZUR-WHL-DATEI
+```
+
+Danach kann jedes Projekt gezielt eine Station laden:
+
+```text
+py -3 -m ecowitt_hub laden --repository gisma/ecowitt-datenhub --station DEINE-STATIONS-ID --jahr 2026 --data-root D:/Projektdaten/ecowitt
+```
+
+Stations-ID und Datenordner sind hier Platzhalter. Für andere Stationen ändert sich `--station`; es wird kein zweiter Worker installiert. `--jahr` kann mehrfach angegeben oder für alle verfügbaren Jahre der ausgewählten Station weggelassen werden.
+
+Beim ersten Aufruf wird der aktuelle veröffentlichte Datenstand ermittelt. Seine konkrete Release-ID wird gespeichert. Weitere Aufrufe derselben Auswahl verwenden diesen Stand. Erst `--aktualisieren` wählt ausdrücklich einen neuen Stand; die frühere Fassung bleibt in einem eigenen Snapshot-Ordner erhalten. Mit `--release data-…` kann direkt ein bestimmter Datenstand vorgegeben werden.
+
+Für öffentliche Hub-Repos ist kein GitHub-Schlüssel nötig. Ein privates Hub-Repo benötigt einen GitHub-Zugang mit Leserecht; der Client kann dafür die ausdrücklich gesetzte Umgebungsvariable `HUB_GITHUB_TOKEN` verwenden. Das ist kein Ecowitt-Schlüssel. Für den Anfängerzugang sind öffentliche freigegebene Datenpakete oder ein von der Betreuung heruntergeladenes Paket der einfachere Weg.
+
+Das Kursrepo `winterwald-palm` enthält nur den Aufruf und eine Stationsauswahl in `config/ecowitt-hub.json`. Der gesamte Download- und Prüfcode verbleibt im installierten Hub-Paket.

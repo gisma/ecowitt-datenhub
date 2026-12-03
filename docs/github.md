@@ -61,3 +61,29 @@ Der vorbereitete Zeitplan lautet **03:17 UTC täglich**. Jeder Lauf holt die bei
 Ein GitHub-Rechner ist pro Lauf frisch. Deshalb lädt der Workflow zuerst den letzten veröffentlichten `data-`-Datenstand und stellt die geprüften Stationsarchive wieder her. Erst danach ergänzt er neue Daten. Stationen, die später deaktiviert werden, bleiben in den Archiven erhalten.
 
 Der neue Stand wird zunächst als Entwurf angelegt und erst nach vollständigem Upload veröffentlicht. Der vorige Stand bleibt bestehen. Bei einem Fehler werden bereits empfangene Originale zusätzlich für sieben Tage als Actions-Artefakt gesichert; es wird kein erfolgreicher vollständiger Datenstand vorgetäuscht. Kosten und Speicherverbrauch müssen bei langen Archiven und vielen Stationen mitbeobachtet werden; alte veröffentlichte Datenstände löscht der Hub nicht automatisch.
+
+## Worker für eine einzelne Station aufrufen
+
+Beim manuellen Start von **Wetterdaten abrufen** gibt es die Felder `station`, `von` und `bis`. Bei `station` trägst du eine ID aus deiner Stationsliste ein. Bleibt das Feld leer, verarbeitet der Worker alle aktiven Stationen. Beginn und Ende sind optional und müssen gemeinsam angegeben werden. Ohne Zeitangaben werden die letzten zwei vollständigen UTC-Tage geladen.
+
+Der entsprechende lokale Betreiberaufruf lautet:
+
+```text
+python -m ecowitt_hub abrufen --station DEINE-STATIONS-ID --tage 2
+```
+
+`DEINE-STATIONS-ID` ist ein Platzhalter und wird durch die tatsächlich eingerichtete ID ersetzt. Für eine andere Station ändert sich nur dieses Argument. Das verlangt die Ecowitt-Schlüssel des Betreibers. Der Kursaufruf zum Laden bereits bereitgestellter Daten ist davon getrennt.
+
+## Hub-Client für Kursprojekte bereitstellen
+
+Das Python-Paket enthält zusätzlich einen lesenden Downloadclient. Er benötigt keine Ecowitt-Schlüssel und lädt nur angeforderte Stations-/Jahrespakete aus einem Datenrelease. Sein Quellcode bleibt in diesem Hub-Repo.
+
+Ein Git-Tag `v0.1.0` löst den Workflow **Hub-Client bereitstellen** aus. Dieser baut eine WHL-Datei und hängt sie an ein Code-Release. Code-Releases werden nicht als neue Wetterdatenstände behandelt. Das Datenrepo muss dafür auf GitHub existieren und die Workflows müssen dort ausgeführt werden.
+
+Lokal bauen und prüfen lässt sich der Client mit den Standardwerkzeugen:
+
+```text
+python -m pip wheel --no-deps . --wheel-dir dist
+```
+
+Die erste WHL-Datei ist lokal gebaut und geprüft; sie ist noch nicht auf GitHub veröffentlicht.
