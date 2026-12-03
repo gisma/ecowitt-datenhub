@@ -8,7 +8,9 @@ Die Stationsliste enthält nur `id`, `name`, `enabled` und `fields`. Schlüssel 
 
 ## Rohantwort und Tabelle
 
-`raw` enthält exakt die Bytes der erfolgreichen JSON-Antwort. Daneben steht eine Datei mit der Endung `.request.json`: Abrufzeit, angefragter Zeitraum, Auflösung, Messgruppenauswahl und SHA-256-Prüfsumme. Sie enthält keine API-Schlüssel und keine Gerätekennung.
+`raw` enthält exakt die Bytes der erfolgreichen JSON-Antwort. Daneben steht eine Datei mit der Endung `.request.json`: Abrufzeit, angefragter Zeitraum, Auflösung, Messgruppenauswahl und SHA-256-Prüfsumme. Sie enthält keine API-Schlüssel und keine Gerätekennung. Bei Historienanfragen wird `archive_complete` erst nach erfolgreicher Tabellenbildung auf `true` gesetzt. Nur diese Bestätigung wird für die inkrementelle Abrufplanung verwendet. Auch eine erfolgreiche leere Antwort kann bestätigt sein; daraus folgt keine Messwertvollständigkeit.
+
+Bei `fields: "all"` wird die unveränderte Antwort des offiziellen lesenden Endpunkts `device/callbacks` ebenfalls archiviert, erkennbar an `.callbacks.json`. Die daraus abgeleiteten tatsächlichen Gruppennamen stehen bei den anschließenden Historienanfragen in `field_selection`. Die Abfrage liefert keine räumliche Sensorzuordnung. [Ecowitt: verfügbare historische Messgruppen](https://doctest.ecowitt.net/device-data-api/get-available-device-history-data-groups).
 
 Die Tagestabellen sind abgeleitete Dateien. Sie enthalten eine Zeile pro Zeitpunkt, Messgröße und Auflösung:
 
@@ -18,7 +20,7 @@ Die Tagestabellen sind abgeleitete Dateien. Sie enthalten eine Zeile pro Zeitpun
 | `field` | Vollständiger Cloud-Kanal, z. B. `temp_ch1.temperature` |
 | `value` | Empfangenes Ergebnis; keine automatische Messkorrektur |
 | `unit_id` | Von Ecowitt gelieferte Einheitenkennung |
-| `cycle` | Explizit angefragte Auflösung, standardmäßig `5min` |
+| `cycle` | Explizit angefragte Auflösung: `5min`, `30min`, `4hour` oder `1day` |
 | `qc` | Empfangsstatus: `received`, `missing`, `nonnumeric` oder `nonfinite` |
 | `source_sha256` | Verweis auf die Originalantwort über deren Prüfsumme |
 
@@ -30,9 +32,9 @@ Der Abruf fordert metrische Einheiten an: °C, hPa, m/s und mm. Die tatsächlich
 
 Erneute Antworten bleiben zusätzlich archiviert. Für dieselbe Kombination aus Zeitpunkt, Kanal und Auflösung zeigt die Tabelle den zuletzt empfangenen Wert. Der frühere Wert und seine Herkunft bleiben in den Originalantworten erhalten. Ein bereits heruntergeladener Release-Stand ändert sich dadurch nicht.
 
-Die API-Zeitgrenzen sind inklusive. Der Hub verwendet intern halboffene Zeiträume `[Beginn, Ende)` und fragt maximal einen UTC-Tag pro Request ab. Der letzte angefragte Sekundenzeitpunkt liegt eine Sekunde vor dem internen Ende. Die normalisierte Tabelle filtert zusätzlich auf das verlangte Intervall. Ob die Live-API die ISO8601-UTC-Anfrage exakt wie dokumentiert verarbeitet, muss beim ersten Abruf bestätigt werden.
+Die API-Zeitgrenzen sind inklusive. Der Hub verwendet intern halboffene Zeiträume `[Beginn, Ende)`. Die Anfragen umfassen höchstens einen Tag bei `5min`, sieben Tage bei `30min`, 28 Tage bei `4hour` oder 365 Tage bei `1day`. Jahresgrenzen werden zusätzlich getrennt, damit Originale und Tabellen in den passenden Jahrespaketen bleiben. Der letzte angefragte Sekundenzeitpunkt liegt eine Sekunde vor dem internen Ende. Die normalisierte Tabelle filtert zusätzlich auf das verlangte Intervall. Ob die Live-API die ISO8601-UTC-Anfrage exakt wie dokumentiert verarbeitet, muss beim ersten Abruf bestätigt werden.
 
-Laut Ecowitt sind `5min`-Daten für die letzten 90 Tage verfügbar; ältere Daten werden nur in gröberer Auflösung angeboten. Der Hub fordert die gewünschte Auflösung ausdrücklich an und bricht bei unpassendem Alter ab, statt automatisch zu vergröbern. [Ecowitt: Historische Daten](https://doctest.ecowitt.net/device-data-api/getting-device-history-data).
+Laut Ecowitt sind `5min`-Daten 90 Tage, `30min`-Daten 365 Tage, `4hour`-Daten 730 Tage und `1day`-Daten 1460 Tage verfügbar. Der Erstabruf schöpft alle vier Reihen separat aus. Folgeläufe ergänzen fehlende erfolgreich archivierte Zeiträume und prüfen den letzten Tag am bisherigen Anschluss erneut. Bereits gesicherte Daten bleiben unabhängig von der Cloud-Aufbewahrung erhalten. Explizite Nachabrufe mit `--von` und `--bis` verwenden ohne `--cycle` die Auflösung `5min` und lehnen dafür zu alte Zeiträume ab. [Ecowitt: Historische Daten](https://doctest.ecowitt.net/device-data-api/getting-device-history-data).
 
 ## Provisorisches Messnetz und Feldaufnahme
 

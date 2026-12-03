@@ -1,23 +1,23 @@
 # Ecowitt-Datenhub
 
-Der Hub holt Messreihen mehrerer Stationen aus der offiziellen Ecowitt-Cloud ab. Jede Station bekommt ein eigenes Verzeichnis. Die Originalantworten bleiben erhalten; daraus entstehen Tagestabellen und herunterladbare Datenpakete je Station und Jahr.
+Der Hub läuft als **GitHub Action unter Linux**. Er übernimmt beim Erstabruf die gesamte über die offizielle Ecowitt-API verfügbare Messhistorie und ergänzt danach inkrementell. Jede Station bekommt ein eigenes Archiv. Originalantworten, abgeleitete Tagestabellen und Datenpakete liegen dauerhaft in **GitHub Releases**. Auf deinem Rechner müssen keine Messdaten gespeichert werden.
 
 **Du betreibst den Abruf mit deinen Ecowitt-Schlüsseln. Der Kandidat lädt die bereitgestellten Datenpakete herunter und benötigt diese Schlüssel nicht.** Das Messnetz wird von dir geplant. Die Felddokumentation beschreibt, wo welches Gerät wann stand; die Cloud liefert die Messwerte.
 
 ## Was du einmal einrichtest
 
-1. [Windows: Python installieren und den Hub starten](docs/windows.md).
-2. Im Menü **Zugang einrichten** wählen und beide Ecowitt-Schlüssel lokal einfügen. Der Dialog prüft die Geräteliste, bevor er den Zugang speichert.
-3. Für jede Station **Station hinzufügen** wählen. Du wählst das Gerät aus und vergibst den Verzeichnisnamen, etwa `siefen-wiese`. Der Hub enthält anfangs keine erfundenen Stationen.
-4. **Letzte zwei vollständige UTC-Tage abrufen** wählen. Danach liegen Originalantworten und Tabellen im Datenordner.
-5. [GitHub einrichten](docs/github.md), wenn der Abruf automatisch laufen und Datenpakete bereitstellen soll.
+1. In den [GitHub Actions Secrets](https://github.com/gisma/ecowitt-datenhub/settings/secrets/actions) `ECOWITT_APPLICATION_KEY` und `ECOWITT_API_KEY` anlegen. Die Schlüssel direkt bei GitHub einfügen.
+2. Unter **Actions → Ecowitt-Zugang prüfen → Run workflow** den Zugang testen. Dafür ist noch keine Gerätezuordnung erforderlich; ausgegeben wird nur die Geräteanzahl.
+3. Die vier benannten Stationen stehen in `config/stations.json`. Ihre tatsächlichen Geräte über das zusätzliche Secret `ECOWITT_DEVICES_JSON` zuordnen. [Format und Einrichtung](docs/github.md).
+4. Unter **Actions → Wetterdaten abrufen → Run workflow** den Erstabruf starten. Ohne Zeitraum werden alle vier historischen Auflösungen ausgeschöpft.
+5. Die Repository-Variable `ECOWITT_HUB_ENABLED=true` setzen. Danach ergänzt der Workflow den Bestand stündlich, jeweils zur Minute 17.
 
-Unter Windows öffnet ein Doppelklick auf **[Start.cmd](Start.cmd)** das Menü. Unter Linux: `python3 -m ecowitt_hub menue`. Es werden keine zusätzlichen Python-Pakete benötigt.
+Für diesen Betrieb brauchst du lokal weder Python noch das Startmenü. Die Workflows müssen auf dem Standardbranch des GitHub-Repos vorhanden sein. [Vollständige Einrichtung](docs/github.md).
 
 ## So bleiben die Stationen getrennt
 
 ```text
-ecowitt-daten/                  außerhalb dieses Code-Repos
+ecowitt-data/                   temporär auf dem GitHub-Runner, außerhalb des Code-Repos
   stations/
     siefen-wiese/               Beispiel eines selbst gewählten Namens
       raw/2026/12/01/           unveränderte API-Antworten und Abrufherkunft
@@ -34,21 +34,34 @@ Die dargestellten Stationsnamen und Daten sind nur Beispiele. Tatsächliche Stat
 
 ## Automatischer Abruf auf GitHub
 
-Der vorbereitete Workflow lädt den letzten veröffentlichten Datenstand, ergänzt täglich die letzten zwei vollständigen UTC-Tage und veröffentlicht anschließend einen neuen Datenstand als Release. Die ZIP-Dateien sind nach Station und Kalenderjahr getrennt. Der vorige Datenstand bleibt bestehen. Schlüssel stehen ausschließlich in Actions Secrets, nicht in den Releases.
+Jeder Lauf lädt den letzten veröffentlichten `data-`-Datenstand, ermittelt fehlende erfolgreich archivierte Zeiträume je Station, Messgruppenauswahl und Auflösung und ergänzt bis zum aktuellen UTC-Zeitpunkt. Dabei wird der jüngste Tag am bisherigen Anschluss erneut abgefragt, damit verspätete Werte übernommen werden. Lücken nach Ausfällen werden innerhalb der Cloud-Aufbewahrung automatisch nachgeholt.
 
-Der automatische Zeitplan wird erst mit der Repository-Variable `ECOWITT_HUB_ENABLED=true` aktiviert. Vorher ist ein manueller Probelauf nötig. [Einrichtung mit Klickfolge](docs/github.md).
+Beim Erstabruf werden alle verfügbaren Auflösungen separat angefordert:
 
-GitHub-Zeitpläne sind kein garantierter Archivierungsdienst. Ausfälle müssen anhand der Abrufberichte kontrolliert werden. Der Standardabruf verwendet ausdrücklich `5min`; er wechselt bei alten Daten nicht stillschweigend auf gröbere Mittelwerte. Für längere Ausfälle ist ein gezielter Nachabruf nötig.
+| Auflösung | Dokumentierte Aufbewahrung |
+|---|---|
+| `5min` | 90 Tage |
+| `30min` | 365 Tage |
+| `4hour` | 730 Tage |
+| `1day` | 1460 Tage |
+
+Die Auflösungen bleiben getrennt; gröbere Werte ersetzen keine bereits archivierten feineren Werte. Der Hub fragt die verfügbaren historischen Messgruppen bei `fields: "all"` über den offiziellen lesenden Endpunkt `device/callbacks` ab. Er rät keine Kanäle oder Messorte. Kameramedien gehören nicht zum Messreihenarchiv.
+
+Der neue Datenstand enthält ZIP-Dateien je Station und Kalenderjahr, einen Prüfsummenindex und `abrufbericht.json`. Der vorige Stand bleibt bestehen. Schlüssel stehen ausschließlich in Actions Secrets. Ein Lauf bearbeitet höchstens 500 Historienanfragen; größere Erstbestände werden über veröffentlichte Teilstände beim nächsten Lauf fortgesetzt. Auch bei einzelnen Abruffehlern wird vorhandener Fortschritt als Teilstand gesichert; die Action meldet den Fehler trotzdem.
+
+GitHub-Zeitpläne können sich verzögern oder ausfallen. Bereits aus der Cloud gelöschte Werte lassen sich nicht nachträglich wiederherstellen. Der Bericht weist erkannte überschrittene Aufbewahrungsgrenzen aus; ein erfolgreicher Abruf beweist keine lückenlosen Sensormessungen.
 
 ## Entwicklung und Quellen
 
 ```text
-python -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v
 ```
 
 Die Tests verwenden ausschließlich synthetische API-Antworten. Die GitHub-Testmatrix ist für Windows und Linux vorbereitet. Ein echter Ecowitt-Abruf und der erste GitHub-Lauf stehen bis zur Einrichtung der Zugangsdaten aus.
 
 Die API-Anbindung ist ein neuer Adapter. Sie nutzt weder Kursdaten noch TLS-/RF-/PALM-Rechenlogik. Das Kursrepo `winterwald-palm` bleibt davon getrennt und kann später ausgewählte Datenpakete verwenden.
+
+Für freiwillige lokale Entwicklung unter Linux steht die Kommandozeile bereit: `python3 -m ecowitt_hub --help`. Ein lokaler Betreiberabruf würde Daten außerhalb des Code-Repos schreiben; für den GitHub-Betrieb ist er nicht erforderlich.
 
 Quellen: [Ecowitt API](https://doctest.ecowitt.net/), [Historische Daten](https://doctest.ecowitt.net/device-data-api/getting-device-history-data), [Geräteliste](https://doctest.ecowitt.net/device-data-api/getting-device-list), [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
 
@@ -58,4 +71,4 @@ Quellen: [Ecowitt API](https://doctest.ecowitt.net/), [Historische Daten](https:
 - **Downloadclient aus diesem Repo:** wird einmal als WHL installiert und lädt eine explizit gewählte Station aus einem Datenstand. Er greift nicht auf das Ecowitt-Konto zu.
 - **Kurs-/Analyseprojekte:** speichern nur ihre Stationsauswahl und rufen den Client auf. Für eine andere Station ändern sie die Auswahl; der Hub-Code wird nicht kopiert.
 
-Der manuelle Worker-Start auf GitHub unterstützt die Stations-ID und einen gezielten Nachabrufzeitraum. Der tägliche Lauf bearbeitet weiterhin alle aktiven Stationen. [Worker bedienen](docs/github.md#worker-für-eine-einzelne-station-aufrufen) · [Client aus anderen Projekten aufrufen](docs/downloads.md#aus-einem-anderen-projekt-gezielt-laden).
+Der manuelle Worker-Start auf GitHub unterstützt die Stations-ID, Auflösung und einen gezielten Nachabrufzeitraum. Der stündliche Lauf bearbeitet alle aktiven Stationen. [Worker bedienen](docs/github.md#worker-für-eine-einzelne-station-aufrufen) · [Client aus anderen Projekten aufrufen](docs/downloads.md#aus-einem-anderen-projekt-gezielt-laden).

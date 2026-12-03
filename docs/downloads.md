@@ -17,17 +17,21 @@ Bei einem privaten Datenrepo benötigst du GitHub-Leserechte. Diese sind von den
 
 Einmal den Hub-Client aus dem Code-Release herunterladen und installieren. Die Datei heißt `ecowitt_datenhub-0.1.0-py3-none-any.whl`. Sie enthält Python-Code, keine Zugangsdaten und keine Messreihen.
 
-```text
-py -3 -m pip install --user --no-deps PFAD-ZUR-WHL-DATEI
+Unter Linux in einer eigenen Python-Umgebung des jeweiligen Projekts installieren (Python ab 3.11 mit `venv` und `pip` erforderlich):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install --no-deps PFAD-ZUR-WHL-DATEI
 ```
 
 Danach kann jedes Projekt gezielt eine Station laden:
 
-```text
-py -3 -m ecowitt_hub laden --repository gisma/ecowitt-datenhub --station DEINE-STATIONS-ID --jahr 2026 --data-root D:/Projektdaten/ecowitt
+```bash
+python3 -m ecowitt_hub laden --repository gisma/ecowitt-datenhub --station DEINE-STATIONS-ID --jahr 2026 --data-root "$HOME/Projektdaten/ecowitt"
 ```
 
-Stations-ID und Datenordner sind hier Platzhalter. Für andere Stationen ändert sich `--station`; es wird kein zweiter Worker installiert. `--jahr` kann mehrfach angegeben oder für alle verfügbaren Jahre der ausgewählten Station weggelassen werden.
+Stations-ID und Datenordner sind hier Platzhalter. In einem neuen Terminal zuerst erneut `source .venv/bin/activate` im Projektordner ausführen. Für andere Stationen ändert sich `--station`; es wird kein zweiter Worker installiert. `--jahr` kann mehrfach angegeben oder für alle verfügbaren Jahre der ausgewählten Station weggelassen werden. Dieser Client speichert ausdrücklich heruntergeladene Daten lokal; der Betreiberbetrieb des Hubs selbst läuft vollständig auf GitHub.
 
 Beim ersten Aufruf wird der aktuelle veröffentlichte Datenstand ermittelt. Seine konkrete Release-ID wird gespeichert. Weitere Aufrufe derselben Auswahl verwenden diesen Stand. Erst `--aktualisieren` wählt ausdrücklich einen neuen Stand; die frühere Fassung bleibt in einem eigenen Snapshot-Ordner erhalten. Mit `--release data-…` kann direkt ein bestimmter Datenstand vorgegeben werden.
 

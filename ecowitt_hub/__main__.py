@@ -13,11 +13,11 @@ from datetime import timedelta
 from pathlib import Path
 
 from .api import Client, HubError, UNITS
-from .storage import ID, archive, iso, now, package, restore, stations, timestamp, windows, write_json
+from .storage import ID, archive, archive_groups, iso, now, package, restore, stations, timestamp, windows, write_json
+from .sync import CYCLES, coverage, plan
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / 'config/stations.json'
-CYCLES = {'5min': (90, 1), '30min': (365, 7), '4hour': (730, 31), '1day': (1460, 366)}
 
 
 def settings_path():
@@ -148,21 +148,25 @@ def collect(args, config):
     if args.station:
         active = [s for s in active if s['id'] == args.station]
     if not active:
-        raise HubError('Keine aktive Station. Zuerst eine echte Station hinzufügen; Beispielstationen bleiben deaktiviert.')
-    current = now()
+        raise HubError('Keine aktive Station. config/stations.json und die gewählte Stations-ID prüfen.')
+    current = now().replace(microsecond=0)
+    explicit = bool(args.von or args.bis or args.tage is not None)
+    cycle = args.cycle or '5min'
+    if args.max_requests is not None and args.max_requests < 1:
+        raise HubError('--max-requests muss eine positive Zahl sein.')
     if args.von or args.bis:
-        if not args.von or not args.bis:
+        if not args.von or not args.bis or args.tage is not None:
             raise HubError('--von und --bis gemeinsam angeben, jeweils mit Z oder UTC-Versatz.')
         start, end = timestamp(args.von), timestamp(args.bis)
-    else:
-        if not 1 <= args.tage <= 90:
-            raise HubError('--tage muss zwischen 1 und 90 liegen.')
+    elif args.tage is not None:
+        if not 1 <= args.tage <= CYCLES[cycle][0]:
+            raise HubError('--tage liegt außerhalb der Aufbewahrung der gewählten Auflösung.')
         end = current.replace(hour=0, minute=0, second=0, microsecond=0)
         start = end - timedelta(days=args.tage)
-    available_days = CYCLES[args.cycle][0]
-    if start < current - timedelta(days=available_days) or end > current:
-        raise HubError(f'Der Zeitraum passt nicht zur dokumentierten Aufbewahrung für {args.cycle}. Keine automatische Vergröberung.')
-    intervals = list(windows(start, end))
+    if explicit:
+        if start < current - timedelta(days=CYCLES[cycle][0]) or end > current:
+            raise HubError(f'Der Zeitraum passt nicht zur dokumentierten Aufbewahrung für {cycle}. Keine automatische Vergröberung.')
+        intervals = list(windows(start, end, max_days=CYCLES[cycle][1]))
     configured = bindings(config)
     # Alle Zuordnungen vor dem ersten Abruf prüfen.
     for station in active:
@@ -171,27 +175,72 @@ def collect(args, config):
         device_identity(configured[station['id']])
     client = Client(*secrets(config))
     root = data_root(args, config)
-    summaries, errors = [], []
+    summaries, errors, pending, unavailable = [], [], [], []
+    requests = 0
     for station in active:
         try:
-            for begin, edge in intervals:
-                params = {**device_identity(configured[station['id']]), **UNITS,
-                          'start_date': iso(begin), 'end_date': iso(edge - timedelta(seconds=1)),
-                          'cycle_type': args.cycle, 'call_back': station.get('fields', 'all')}
-                response = client.get('device/history', **params)
-                summary = archive(root, station, response, begin, edge, args.cycle)
-                summaries.append(summary)
-                print(f'{station["id"]}: {begin.date()} | {summary["rows_received"]} Werte empfangen')
-        except HubError as exc:
-            errors.append({'station_id': station['id'], 'error': str(exc)})
-            print(f'{station["id"]}: {exc}', file=sys.stderr)
+            if station.get('fields', 'all') == 'all':
+                response = client.get('device/callbacks', **device_identity(configured[station['id']]))
+                archive_groups(root, station, response)
+                groups = response.payload.get('data')
+                if (not isinstance(groups, dict) or not groups
+                        or any(not re.fullmatch(r'[A-Za-z0-9_-]+', name)
+                               or not isinstance(fields, list) or not all(isinstance(field, str) for field in fields)
+                               for name, fields in groups.items())):
+                    raise HubError('Die verfügbaren historischen Messgruppen haben ein unbekanntes Format.')
+                # Kameramedien haben eigene Aufbewahrung und sind keine Messreihen.
+                selected_groups = sorted(name for name in groups if name != 'camera')
+                if not selected_groups:
+                    raise HubError('Für dieses Gerät wurden keine historischen Messgruppen gemeldet.')
+                station = {**station, 'fields': ','.join(selected_groups)}
+            covered = coverage(root, station) if not explicit else {}
+        except (HubError, OSError, ValueError, KeyError) as exc:
+            message = str(exc) if isinstance(exc, HubError) else 'Messgruppen oder Abrufherkunft konnten nicht archiviert werden.'
+            errors.append({'station_id': station['id'], 'error': message})
+            print(f'{station["id"]}: {message}', file=sys.stderr)
+            continue
+        for selected_cycle in ([cycle] if explicit else ([args.cycle] if args.cycle else CYCLES)):
+            if explicit:
+                selected = intervals
+            else:
+                # Die Aufbewahrungsgrenze wandert auch während eines langen Erstabrufs.
+                cycle_now = max(current, now().replace(microsecond=0))
+                selected = plan(cycle_now, selected_cycle, covered[selected_cycle])
+                cutoff = cycle_now - timedelta(days=CYCLES[selected_cycle][0])
+                latest = max((right for _, right in covered[selected_cycle]), default=None)
+                if latest is not None and latest < cutoff:
+                    gap = {'station_id': station['id'], 'cycle': selected_cycle,
+                           'start_utc': iso(latest), 'end_utc': iso(cutoff)}
+                    unavailable.append(gap)
+                    print(f'{station["id"]}/{selected_cycle}: Lücke vor {iso(cutoff)} liegt außerhalb der Cloud-Aufbewahrung.', file=sys.stderr)
+            try:
+                for begin, edge in selected:
+                    if args.max_requests is not None and requests >= args.max_requests:
+                        pending.append({'station_id': station['id'], 'cycle': selected_cycle,
+                                        'next_start_utc': iso(begin)})
+                        break
+                    params = {**device_identity(configured[station['id']]), **UNITS,
+                              'start_date': iso(begin), 'end_date': iso(edge - timedelta(seconds=1)),
+                              'cycle_type': selected_cycle, 'call_back': station.get('fields', 'all')}
+                    requests += 1
+                    response = client.get('device/history', **params)
+                    summary = archive(root, station, response, begin, edge, selected_cycle)
+                    summaries.append(summary)
+                    print(f'{station["id"]}/{selected_cycle}: {iso(begin)} bis {iso(edge)} | {summary["rows_received"]} Werte empfangen')
+            except (HubError, OSError, ValueError, KeyError) as exc:
+                message = str(exc) if isinstance(exc, HubError) else 'Archivierung unvollständig. Dateizugriff und Datenformat prüfen.'
+                errors.append({'station_id': station['id'], 'cycle': selected_cycle, 'error': message})
+                print(f'{station["id"]}/{selected_cycle}: {message}', file=sys.stderr)
     path = root / 'reports' / f'{current.strftime("%Y%m%dT%H%M%S%fZ")}.json'
     from .storage import digest
     write_json(path, {'fetched_utc': iso(current), 'config_sha256': digest(args.config.read_bytes()),
-                      'source_commit': os.environ.get('GITHUB_SHA'), 'results': summaries, 'errors': errors})
+                      'source_commit': os.environ.get('GITHUB_SHA'), 'mode': 'explicit' if explicit else 'incremental',
+                      'results': summaries, 'errors': errors, 'pending': pending, 'unavailable': unavailable})
     print(f'Abrufbericht: {path}')
+    if pending:
+        print('Anfragelimit erreicht. Gesicherte Teilstände werden beim nächsten Lauf fortgesetzt.')
     if errors:
-        raise HubError('Mindestens eine Station konnte nicht vollständig abgerufen werden. Vor Veröffentlichung Fehler prüfen.')
+        raise HubError('Mindestens ein Abruf ist fehlgeschlagen. Fortschritt als Teilstand sichern und Abrufbericht prüfen.')
 
 
 def status(args, config):
@@ -207,7 +256,7 @@ def status(args, config):
 
 def menu(args, config):
     while True:
-        print('\nEcowitt-Datenhub\n1 Zugang einrichten\n2 Station hinzufügen\n3 Geräteliste abrufen\n4 Letzte zwei vollständige UTC-Tage abrufen\n5 Stand anzeigen\n0 Beenden')
+        print('\nEcowitt-Datenhub\n1 Zugang einrichten\n2 Station hinzufügen\n3 Geräteliste abrufen\n4 Verfügbare Historie inkrementell ergänzen\n5 Stand anzeigen\n0 Beenden')
         choice = input('Auswahl: ').strip()
         if choice == '0':
             return
@@ -226,7 +275,7 @@ def menu(args, config):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['menue', 'einrichten', 'station-hinzufuegen', 'geraete', 'abrufen', 'status', 'pakete', 'wiederherstellen', 'laden'])
+    parser.add_argument('command', choices=['menue', 'einrichten', 'station-hinzufuegen', 'geraete', 'zugang-pruefen', 'abrufen', 'status', 'pakete', 'wiederherstellen', 'laden'])
     parser.add_argument('--repository')
     parser.add_argument('--release', default='latest')
     parser.add_argument('--jahr', action='append', default=[])
@@ -235,10 +284,11 @@ def main(argv=None):
     parser.add_argument('--settings', type=Path, default=settings_path())
     parser.add_argument('--data-root')
     parser.add_argument('--station')
-    parser.add_argument('--tage', type=int, default=2)
+    parser.add_argument('--tage', type=int, help='Expliziter Rückblick statt inkrementeller Ergänzung')
     parser.add_argument('--von')
     parser.add_argument('--bis')
-    parser.add_argument('--cycle', choices=list(CYCLES), default='5min')
+    parser.add_argument('--cycle', choices=list(CYCLES), help='Nur diese Auflösung; bei explizitem Zeitraum standardmäßig 5min')
+    parser.add_argument('--max-requests', type=int, help='Teilstand nach dieser Anzahl Historienanfragen sichern')
     parser.add_argument('--paketordner', type=Path)
     args = parser.parse_args(argv)
     try:
@@ -259,6 +309,9 @@ def main(argv=None):
             add_station(args, config)
         elif args.command == 'geraete':
             show_devices(config)
+        elif args.command == 'zugang-pruefen':
+            devices = Client(*secrets(config)).devices()
+            print(f'Zugang gültig: {len(devices)} Geräte im Konto. Keine Messdaten abgerufen.')
         elif args.command == 'abrufen':
             collect(args, config)
         elif args.command == 'status':

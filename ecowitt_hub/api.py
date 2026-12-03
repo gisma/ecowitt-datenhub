@@ -11,7 +11,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 BASE_URL = 'https://api.ecowitt.net/api/v3/'
 UNITS = {'temp_unitid': 1, 'pressure_unitid': 3, 'wind_speed_unitid': 6,
          'rainfall_unitid': 12, 'solar_irradiance_unitid': 16, 'capacity_unitid': 24}
-ENDPOINTS = {'device/list', 'device/real_time', 'device/history'}
+ENDPOINTS = {'device/list', 'device/real_time', 'device/history', 'device/callbacks'}
 
 
 class HubError(Exception):

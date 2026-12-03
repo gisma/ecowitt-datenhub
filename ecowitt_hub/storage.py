@@ -78,12 +78,13 @@ def validate_stations(config):
     return result
 
 
-def windows(start, end):
-    """Halboffene UTC-Zeiträume in maximal eintägige API-Anfragen zerlegen."""
-    if start.microsecond or end.microsecond or start >= end:
+def windows(start, end, *, max_days=1):
+    """Halboffene UTC-Zeiträume in begrenzte Anfragen ohne Jahreswechsel zerlegen."""
+    if start.microsecond or end.microsecond or start >= end or max_days < 1:
         raise HubError('Abrufzeitraum muss auf ganze Sekunden begrenzt sein und ein positives Intervall bilden.')
     while start < end:
-        edge = min(end, datetime.combine(start.date() + timedelta(days=1), datetime.min.time(), UTC))
+        edge = min(end, datetime.combine(start.date() + timedelta(days=max_days), datetime.min.time(), UTC),
+                   datetime(start.year + 1, 1, 1, tzinfo=UTC))
         yield start, edge
         start = edge
 
@@ -139,14 +140,17 @@ def archive(root, station, response, start, end, cycle, *, fetched=None):
     raw_path = raw_dir / f'{request_time}-{sha[:12]}.json'
     with raw_path.open('xb') as f:
         f.write(response.raw)
-    write_json(raw_path.with_suffix('.request.json'), {
+    request_path = raw_path.with_suffix('.request.json')
+    metadata = {
         'endpoint': 'https://api.ecowitt.net/api/v3/device/history',
         'station_id': station['id'], 'fetched_utc': iso(fetched),
         'start_utc_inclusive': iso(start), 'end_utc_exclusive': iso(end),
         'cycle': cycle, 'sha256': sha, 'raw_file': str(raw_path.relative_to(folder)).replace('\\', '/'),
         'field_selection': station.get('fields', 'all'),
+        'archive_complete': False,
         'units_requested': {'temperature': 'degC', 'pressure': 'hPa', 'wind_speed': 'm/s', 'rainfall': 'mm'},
-    })
+    }
+    write_json(request_path, metadata)
     rows = observations(response.payload.get('data'), start, end, sha, cycle)
     # Pro Zeit/Größe der neueste empfangene Wert; ältere Antworten bleiben im Roharchiv.
     daily = {}
@@ -167,16 +171,41 @@ def archive(root, station, response, start, end, cycle, *, fetched=None):
             writer.writeheader()
             writer.writerows(index[key] for key in sorted(index))
         temporary.replace(path)
+    # Erst nach allen Tabellen gilt das Intervall als erfolgreich bearbeitet.
+    write_json(request_path, {**metadata, 'archive_complete': True, 'rows_received': len(rows)})
     return {'station_id': station['id'], 'rows_received': len(rows), 'raw_sha256': sha,
             'fields': sorted({r['field'] for r in rows}), 'cycle': cycle,
             'start_utc': iso(start), 'end_utc': iso(end)}
+
+
+def archive_groups(root, station, response):
+    """Auch die unveränderte Antwort zur Entdeckung der Messgruppen bewahren."""
+    fetched = now()
+    sha = digest(response.raw)
+    folder = Path(root) / 'stations' / station['id']
+    path = folder / 'raw' / fetched.strftime('%Y/%m/%d') / f'{fetched.strftime("%Y%m%dT%H%M%S%fZ")}-{sha[:12]}.callbacks.json'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('xb') as stream:
+        stream.write(response.raw)
+    write_json(path.with_suffix('.request.json'), {
+        'endpoint': 'https://api.ecowitt.net/api/v3/device/callbacks',
+        'station_id': station['id'], 'fetched_utc': iso(fetched),
+        'sha256': sha, 'raw_file': path.relative_to(folder).as_posix(),
+    })
 
 
 def package(root, config, destination):
     """Vollständige Stationsarchive je Kalenderjahr; kein Zugang und kein Quellrepo."""
     root, destination = Path(root), Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
-    index = {'schema_version': 1, 'created_utc': iso(now()), 'stations': [], 'packages': []}
+    index = {'schema_version': 1, 'created_utc': iso(now()), 'stations': [], 'packages': [],
+             'collection_status': 'unknown'}
+    reports = sorted((root / 'reports').glob('*.json'))
+    if reports:
+        report = json.loads(reports[-1].read_text(encoding='utf-8'))
+        index['collection_status'] = 'partial' if report.get('errors') or report.get('pending') else 'complete'
+        index['report_file'] = 'abrufbericht.json'
+        write_json(destination / 'abrufbericht.json', report)
     active = {s['id']: s for s in config}
     # Auch früher archivierte, inzwischen deaktivierte Stationen beim nächsten Lauf bewahren.
     station_dirs = sorted(p for p in (root / 'stations').glob('*') if p.is_dir())

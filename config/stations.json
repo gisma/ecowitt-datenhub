@@ -1,4 +1,9 @@
 {
   "schema_version": 1,
-  "stations": []
+  "stations": [
+    {"id": "e-forest-one", "name": "E-Forest One", "enabled": true, "fields": "all"},
+    {"id": "ws3900a-michelbach", "name": "WS3900A-Michelbach", "enabled": true, "fields": "all"},
+    {"id": "langendorf-25b", "name": "Langendorf 25B", "enabled": true, "fields": "all"},
+    {"id": "w1000-wifi23c6", "name": "W1000-WIFI23C6", "enabled": true, "fields": "all"}
+  ]
 }

@@ -1,6 +1,6 @@
 # Unter Windows starten
 
-Diese Anleitung betrifft den Betreiber des Datenhubs. Zum bloßen Herunterladen bereitgestellter Messdaten brauchst du weder Python noch Ecowitt-Schlüssel.
+Diese optionale Anleitung betrifft einen lokalen Betreiberabruf unter Windows. Der reguläre Hub läuft als [GitHub Action unter Linux](github.md) und benötigt keine lokale Messdatenablage. Zum bloßen Herunterladen bereitgestellter ZIP-Dateien brauchst du weder Python noch Ecowitt-Schlüssel.
 
 ## 1. Python bereitstellen
 
@@ -53,7 +53,7 @@ Wiederhole den Schritt für jede Station. Die lesbaren Namen stehen danach in `c
 
 ## 5. Daten abrufen
 
-Wähle **4 Letzte zwei vollständige UTC-Tage abrufen**. Pro Station und Tag zeigt der Hub die Anzahl empfangener Werte. Ein Wert entspricht einer Messgröße zu einem Zeitpunkt, nicht einer vollständigen Stationsmessung.
+Wähle **4 Verfügbare Historie inkrementell ergänzen**. Beim Erstabruf werden alle verfügbaren historischen Auflösungen angefordert, danach fehlende Zeiträume ergänzt. Pro Anfrage zeigt der Hub die Anzahl empfangener Werte. Ein Wert entspricht einer Messgröße zu einem Zeitpunkt, nicht einer vollständigen Stationsmessung.
 
 Öffne anschließend den gewählten Datenordner im Explorer. Unter `stations` hat jede Station ihren eigenen Ordner. Unter `tables` liegen die CSV-Tabellen; unter `raw` die Originalantworten. Die Dateien werden automatisch geschrieben. Du trägst dort keine Wetterwerte von Hand ein.
 

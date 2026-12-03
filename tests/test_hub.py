@@ -164,7 +164,7 @@ class DataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             config = root / 'stations.json'
-            config.write_text(json.dumps({'schema_version': 1, 'stations': [{'id': 'wald', 'name': 'SYNTHETISCH'}]}))
+            config.write_text(json.dumps({'schema_version': 1, 'stations': [{'id': 'wald', 'name': 'SYNTHETISCH', 'fields': 'outdoor'}]}))
             local = root / 'zugang.json'
             local.write_text(json.dumps({'application_key': APP, 'api_key': KEY, 'devices': {'wald': {'mac': 'synthetic-mac'}}}))
             with patch('ecowitt_hub.__main__.Client') as factory, patch('ecowitt_hub.__main__.now', return_value=END + timedelta(days=1)):
