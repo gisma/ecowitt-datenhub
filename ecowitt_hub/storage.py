@@ -91,8 +91,12 @@ def windows(start, end, *, max_days=1):
 
 def observations(data, start, end, source_hash, cycle='5min'):
     """Explizite Werte/Einheiten erhalten; keine Stations- oder Sensorbedeutung erfinden."""
+    # Ein leeres JSON-Array enthält ebenso wie ein leeres Objekt keine Messreihen.
+    # Es darf den weiteren historischen Abruf nicht vor dem Stationsbeginn stoppen.
+    if isinstance(data, list) and not data:
+        return []
     if not isinstance(data, dict):
-        raise HubError('Keine historischen Messgruppen in der API-Antwort.')
+        raise HubError('Historische Messgruppen haben ein unbekanntes Format; erwartet wird ein Objekt oder ein leeres Array.')
     rows = []
 
     def walk(node, prefix):
@@ -100,6 +104,8 @@ def observations(data, start, end, source_hash, cycle='5min'):
             return
         if 'list' in node:
             series = node['list']
+            if isinstance(series, list) and not series:
+                return
             if not isinstance(series, dict):
                 raise HubError(f'{prefix}: unbekanntes Zeitreihenformat.')
             for epoch, value in series.items():
@@ -175,6 +181,8 @@ def archive(root, station, response, start, end, cycle, *, fetched=None):
     write_json(request_path, {**metadata, 'archive_complete': True, 'rows_received': len(rows)})
     return {'station_id': station['id'], 'rows_received': len(rows), 'raw_sha256': sha,
             'fields': sorted({r['field'] for r in rows}), 'cycle': cycle,
+            'first_observation_utc': rows[0]['timestamp_utc'] if rows else None,
+            'last_observation_utc': rows[-1]['timestamp_utc'] if rows else None,
             'start_utc': iso(start), 'end_utc': iso(end)}
 
 

@@ -229,8 +229,9 @@ def collect(args, config):
                     print(f'{station["id"]}/{selected_cycle}: {iso(begin)} bis {iso(edge)} | {summary["rows_received"]} Werte empfangen')
             except (HubError, OSError, ValueError, KeyError) as exc:
                 message = str(exc) if isinstance(exc, HubError) else 'Archivierung unvollständig. Dateizugriff und Datenformat prüfen.'
-                errors.append({'station_id': station['id'], 'cycle': selected_cycle, 'error': message})
-                print(f'{station["id"]}/{selected_cycle}: {message}', file=sys.stderr)
+                errors.append({'station_id': station['id'], 'cycle': selected_cycle, 'error': message,
+                               'start_utc': iso(begin), 'end_utc': iso(edge)})
+                print(f'{station["id"]}/{selected_cycle}: {iso(begin)} bis {iso(edge)} | {message}', file=sys.stderr)
     path = root / 'reports' / f'{current.strftime("%Y%m%dT%H%M%S%fZ")}.json'
     from .storage import digest
     write_json(path, {'fetched_utc': iso(current), 'config_sha256': digest(args.config.read_bytes()),

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from ecowitt_hub.__main__ import main
 from ecowitt_hub.api import HubError, Response
-from ecowitt_hub.storage import archive, package, restore, timestamp, windows
+from ecowitt_hub.storage import archive, observations, package, restore, timestamp, windows
 from ecowitt_hub.sync import CYCLES, coverage, missing_ranges, plan
 
 CURRENT = timestamp('2026-12-03T12:00:00Z')
@@ -129,7 +129,7 @@ class SyncTests(unittest.TestCase):
         self.assertTrue(any(begin <= timestamp(failures[0]) <= end for begin, end in requested))
 
     def test_failed_table_conversion_does_not_confirm_coverage(self):
-        response = Response({'code': 0, 'data': []}, b'{"code":0,"data":[]}')
+        response = Response({'code': 0, 'data': ['SYNTHETISCH_UNBEKANNT']}, b'{"code":0,"data":["SYNTHETISCH_UNBEKANNT"]}')
         with self.assertRaises(HubError):
             archive(self.root, STATION, response, CURRENT - timedelta(days=1), CURRENT, '5min')
         self.assertEqual(coverage(self.root, STATION)['5min'], [])
@@ -172,6 +172,56 @@ class SyncTests(unittest.TestCase):
         response = Response({'code': 0, 'data': {}}, b'{"code":0,"data":{}}')
         archive(self.root, STATION, response, CURRENT - timedelta(days=1), CURRENT, '5min')
         self.assertEqual(coverage(self.root, STATION)['5min'], [(CURRENT - timedelta(days=1), CURRENT)])
+
+    def test_empty_arrays_before_synthetic_june_start_do_not_abort_coarse_history(self):
+        # Ausschließlich synthetischer Stationsbeginn zur Nachbildung des Fehlers.
+        station_begin = timestamp('2026-06-01T00:00:00Z')
+
+        def responder(endpoint, **params):
+            self.calls.append((endpoint, params))
+            begin = timestamp(params['start_date'])
+            end = timestamp(params['end_date']) + timedelta(seconds=1)
+            data = [] if end <= station_begin else {
+                'outdoor': {'temperature': {'unitid': 1, 'list': {
+                    str(int(max(begin, station_begin).timestamp())): 0}}}}
+            payload = {'code': 0, 'data': data}
+            return Response(payload, json.dumps(payload).encode())
+
+        for cycle in ('30min', '4hour', '1day'):
+            with self.subTest(cycle=cycle):
+                self.calls.clear()
+                root = self.folder / cycle
+                self.assertEqual(self.run_collect('--cycle', cycle, root=root, responder=responder), 0)
+                report = json.loads(next((root / 'reports').glob('*.json')).read_text())
+                self.assertFalse(report['errors'])
+                self.assertTrue(any(result['rows_received'] == 0 for result in report['results']))
+                first = min(result['first_observation_utc'] for result in report['results']
+                            if result['first_observation_utc'] is not None)
+                self.assertEqual(timestamp(first), station_begin)
+                self.assertEqual(max(timestamp(p['end_date']) for _, p in self.calls) + timedelta(seconds=1), CURRENT)
+                raw_empty = next(p for p in root.rglob('*.json') if not p.name.endswith('.request.json')
+                                 and json.loads(p.read_text()).get('data') == [])
+                self.assertEqual(raw_empty.read_bytes(), b'{"code": 0, "data": []}')
+                for path in root.rglob('*.request.json'):
+                    self.assertTrue(json.loads(path.read_text())['archive_complete'])
+
+    def test_empty_series_array_is_accepted_but_unknown_data_stays_an_error(self):
+        self.assertEqual(observations({'outdoor': {'temperature': {'list': []}}},
+                                      CURRENT - timedelta(days=1), CURRENT, 'synthetisch'), [])
+        for data in (None, '', [1], {'outdoor': {'temperature': {'list': [1]}}}):
+            with self.subTest(data=data), self.assertRaises(HubError):
+                observations(data, CURRENT - timedelta(days=1), CURRENT, 'synthetisch')
+
+    def test_missing_data_field_stays_unconfirmed_and_error_names_queried_interval(self):
+        def responder(endpoint, **params):
+            self.calls.append((endpoint, params))
+            return Response({'code': 0}, b'{"code":0}')
+
+        self.assertEqual(self.run_collect('--cycle', '30min', responder=responder), 2)
+        report = json.loads(next((self.root / 'reports').glob('*.json')).read_text())
+        self.assertEqual(report['errors'][0]['start_utc'], self.calls[0][1]['start_date'])
+        self.assertIn('end_utc', report['errors'][0])
+        self.assertEqual(coverage(self.root, STATION)['30min'], [])
 
     def test_year_boundaries_keep_all_table_years_in_station_packages(self):
         begin, end = timestamp('2025-12-31T12:00:00Z'), timestamp('2026-01-02T00:00:00Z')
