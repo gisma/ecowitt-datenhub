@@ -43,6 +43,7 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_response(206);self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
                 self.send_header('Content-Length',str(len(raw)));self.send_header('Accept-Ranges','bytes')
                 self.send_header('Content-Type','application/octet-stream');self.end_headers();return io.BytesIO(raw)
+            if self.command!='HEAD':type(self).transferred+=size
             self.send_response(200);self.send_header('Content-Length',str(size));self.send_header('Accept-Ranges','bytes')
             self.send_header('Content-Type','application/octet-stream');self.end_headers();return path.open('rb')
         return super().send_head()

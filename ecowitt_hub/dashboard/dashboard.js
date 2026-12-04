@@ -57,7 +57,8 @@ async function init(){
   const $=id=>document.getElementById(id);
   let index,rows=[],filtered=[],periods=[],generation=0,loaded=false,databasePromise;
   const cycleKeys={'5min':1,'30min':2,'4hour':3,'1day':4};
-  const database=()=>databasePromise ||= import('./vendor/sqlite-httpvfs.js').then(({createDbWorker})=>createDbWorker([{from:'inline',config:{serverMode:'full',requestChunkSize:4096,url:new URL(index.database_file,location.href).href}}],new URL('vendor/sqlite.worker.js',location.href).href,new URL('vendor/sql-wasm.wasm',location.href).href));
+  // Eine Datei; ihre bekannte Größe vermeidet zusätzliche HEAD-Anfragen.
+  const database=()=>databasePromise ||= import('./vendor/sqlite-httpvfs.js').then(({createDbWorker})=>createDbWorker([{from:'inline',config:{serverMode:'chunked',requestChunkSize:4096,serverChunkSize:index.bytes,databaseLengthBytes:index.bytes,suffixLength:1,urlPrefix:new URL(index.database_file,location.href).href+'?part='}}],new URL('vendor/sqlite.worker.js',location.href).href,new URL('vendor/sql-wasm.wasm',location.href).href));
   const message=(text,error=false)=>{$('message').textContent=text;$('message').classList.toggle('error',error);};
   const station=()=>index.stations.find(s=>s.id===$('station').value);
   const series=()=>station()?.series.find(s=>s.id===$('series').value);
