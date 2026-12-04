@@ -6,13 +6,15 @@ Aus dem Vollbestand entsteht nach einer Freigabeliste eine **öffentliche SQLite
 
 **Umschaltung am 15.12.2026 um 00:00 Uhr Europe/Berlin:** Ab dann werden neue oder aktualisierte Vollbestände ausschließlich mit SQLCipher verschlüsselt dauerhaft gesichert. Bereits vorhandene Vorlaufbestände bleiben bestehen. Die Grenze gilt auch für nachgeladene alte Messwerte. Fehlende oder fehlerhafte Verschlüsselung führt zum Abbruch, nicht zu einer Klartext-Ersatzsicherung.
 
+Für eine eigene Installation gibt es eine [englische Einrichtungsanleitung](docs/setup-en.md).
+
 ## Einrichtung und Bedienung
 
 1. Die bestehende Ecowitt-/Archivkonfiguration einrichten: [GitHub-Betrieb](docs/github.md).
 2. Das zusätzliche Actions Secret `ECOWITT_DATABASE_PASSPHRASE` vor dem Stichtag setzen. Es muss getrennt vom Datenrepository verwahrt werden; nicht hier oder in Befehlsargumenten eintragen.
 3. Unter **Settings → Pages → Source** **GitHub Actions** wählen.
-4. **Wetterdaten abrufen** starten. Mit `ECOWITT_HUB_ENABLED=true` läuft der Abruf stündlich zur Minute 17.
-5. **Datenstand veröffentlichen** erstellt einen öffentlichen SQLite-Auszug und das Dashboard auf GitHub Pages. Nach erfolgreichen Abrufen startet diese Veröffentlichung auch automatisch. Unvollständige Stände benötigen eine ausdrückliche manuelle Freigabe.
+4. **Collect weather data** starten. Mit `ECOWITT_HUB_ENABLED=true` läuft der Abruf stündlich zur Minute 17.
+5. **Publish public weather data** erstellt einen öffentlichen SQLite-Auszug und das Dashboard auf GitHub Pages. Mit `"automatic": true` in `config/publication.json` startet die Veröffentlichung nach erfolgreichen Abrufen auf dem Standardbranch automatisch. Unvollständige Stände benötigen eine ausdrückliche manuelle Freigabe.
 
 [SQLite, Freigaben, Stichtag und Wiederherstellung](docs/sqlite.md) · [Daten herunterladen](docs/downloads.md) · [Prüfstand](docs/pruefstand.md)
 

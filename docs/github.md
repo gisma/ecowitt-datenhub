@@ -25,7 +25,7 @@ Bei Speicher- oder Schreibkonflikten bricht die Sicherung ab. Der Hub verwendet 
 
 In den [Actions Secrets](https://github.com/gisma/ecowitt-datenhub/settings/secrets/actions) zusätzlich `ECOWITT_APPLICATION_KEY` und `ECOWITT_API_KEY` anlegen. Die Werte stammen aus dem Eigentümerkonto bei Ecowitt.
 
-**Actions → Ecowitt-Zugang prüfen → Run workflow** fragt lesend die Geräteliste ab und zeigt nur die Geräteanzahl. Dieser Test prüft noch keinen Messdatenabruf und keine Archivberechtigung.
+**Actions → Check Ecowitt credentials → Run workflow** fragt lesend die Geräteliste ab und zeigt nur die Geräteanzahl. Dieser Test prüft noch keinen Messdatenabruf und keine Archivberechtigung.
 
 Quellen: [Ecowitt-Schlüssel](https://ecowitt-subgqs9hhsx.gorgias.help/en-US/how-do-i-find-my-app-and-api-keys-564812), [GitHub Secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
@@ -59,7 +59,7 @@ Pro Station genau eine `mac` oder `imei`. Keine Gerätekennung in der Code-Konfi
 
 1. Die neuen Workflow-Dateien auf den Standardbranch übernehmen.
 2. Unter **Settings → Pages → Build and deployment → Source** **GitHub Actions** wählen.
-3. **Wetterdaten abrufen → Run workflow** starten. Stations-ID, Zeitraum und Auflösung für alle aktiven Stationen leer lassen.
+3. **Collect weather data → Run workflow** starten. Stations-ID, Zeitraum und Auflösung für alle aktiven Stationen leer lassen.
 4. Den erfolgreichen Sicherungsschritt und den neuen Commit im Datenrepository kontrollieren.
 5. Für den stündlichen Abruf `ECOWITT_HUB_ENABLED=true` setzen.
 
@@ -93,7 +93,7 @@ GitHub-Zeitpläne können sich verzögern oder ausfallen. Bereits aus der Cloud 
 
 ## 6. Datenstand veröffentlichen
 
-Die neue Version von **Datenstand veröffentlichen** ersetzt den bisherigen öffentlichen ZIP-Export. Sie läuft nach erfolgreichen Abrufen automatisch oder manuell über **Run workflow**:
+Die neue Version von **Publish public weather data** ersetzt den bisherigen öffentlichen ZIP-Export. Sie läuft mit `"automatic": true` in `config/publication.json` nach erfolgreichen Abrufen auf dem Standardbranch automatisch oder manuell über **Run workflow**:
 
 1. Den gesicherten Arbeitsbestand aus dem Datenrepository lesen; keine erneute Ecowitt-Abfrage.
 2. `config/freigabe.json` anwenden und eine neue öffentliche `public-<Datenstand>.sqlite3` erstellen.
@@ -102,13 +102,13 @@ Die neue Version von **Datenstand veröffentlichen** ersetzt den bisherigen öff
 
 Vor dem Stichtag werden die freigegebenen Stationstabellen direkt eingelesen. Dafür wird keine verschlüsselte Vollkopie aufgebaut und keine Passphrase benötigt. Ab dem Stichtag wird der bestehende verschlüsselte Vollbestand geöffnet. Identische bereits veröffentlichte Archiv-, Freigabe- und Programmstände werden anhand einer kleinen Cache-Markierung übersprungen. Die technischen Tests laufen im eigenen Testworkflow bei Codeänderungen; sie werden nicht für jede Veröffentlichung wiederholt.
 
-Ausstehende Anfragen oder Abruffehler im letzten Bericht blockieren die Freigabe. Falls dieser Stand ausdrücklich benötigt wird, manuell **Teilstand … ausdrücklich freigeben** aktivieren. Öffentlicher Index und Dashboard zeigen den Teilstatus. Ein vollständiger Abrufstatus ist kein Nachweis lückenloser oder validierter Messungen.
+Ausstehende Anfragen oder Abruffehler im letzten Bericht blockieren die Freigabe. Falls dieser Stand ausdrücklich benötigt wird, manuell **Allow publishing a partial collection with failed or pending requests** aktivieren. Öffentlicher Index und Dashboard zeigen den Teilstatus. Ein vollständiger Abrufstatus ist kein Nachweis lückenloser oder validierter Messungen.
 
 Abruf und Veröffentlichung teilen eine Sperre. Zwei Veröffentlichungsstarts können zwei Releases erzeugen; alte Stände werden nicht automatisch gelöscht. Release-Erstellung und Pages-Veröffentlichung sind getrennte GitHub-Schritte: Scheitert Pages nach dem Release-Upload, ist das neue Release bereits verfügbar, während die Website noch den vorherigen Stand zeigt. Jede Fassung weist ihre eigene Datenversion aus; ein erneuter Veröffentlichungslauf stellt wieder einen gemeinsamen Stand her.
 
 ## Worker für eine einzelne Station aufrufen
 
-Bei **Wetterdaten abrufen → Run workflow** kann `station` eine ID aus der Stationsliste enthalten. Ohne Zeitraum ergänzt der Worker inkrementell; `cycle` begrenzt auf eine Auflösung.
+Bei **Collect weather data → Run workflow** kann `station` eine ID aus der Stationsliste enthalten. Ohne Zeitraum ergänzt der Worker inkrementell; `cycle` begrenzt auf eine Auflösung.
 
 Für einen gezielten Nachabruf `von` und `bis` gemeinsam mit UTC-Versatz angeben. `bis` ist exklusiv. Bei explizitem Zeitraum und leerer Auflösung gilt `5min`. Ein nicht zur Cloud-Aufbewahrung passender Zeitraum wird abgewiesen, nicht stillschweigend vergröbert.
 
@@ -118,4 +118,4 @@ Nach dem Stichtag ist ein lokaler Klartext-Betreiberabruf standardmäßig gesper
 
 Der öffentliche Download benötigt weder Archivtoken noch Datenbank-Passphrase oder Ecowitt-Schlüssel. Der Client lädt festgehaltene Datenreleases und erzeugt die ausgewählten Stationstabellen. [Download-Anleitung](downloads.md).
 
-Ein Versions-Tag `v…` startet separat **Hub-Client bereitstellen**. Eine lokal geänderte Versionsnummer allein veröffentlicht noch keine neue WHL.
+Ein Versions-Tag `v…` startet separat **Build the download client**. Eine lokal geänderte Versionsnummer allein veröffentlicht noch keine neue WHL.

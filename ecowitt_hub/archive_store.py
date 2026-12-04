@@ -34,8 +34,10 @@ def archive_target(repository=None, branch=None, *, config_path=None):
             config = json.loads(path.read_text(encoding='utf-8-sig'))
         except (ValueError, OSError):
             raise HubError('Archivkonfiguration ist nicht lesbar; config/archive.json prüfen.') from None
-        if not isinstance(config, dict) or set(config) - {'repository', 'branch'} or any(not isinstance(v, str) for v in config.values()):
-            raise HubError('Archivkonfiguration darf nur repository und branch als Text enthalten.')
+        if (not isinstance(config, dict) or set(config) - {'repository', 'branch', 'encrypt_from_start'}
+                or any(not isinstance(config.get(field, ''), str) for field in ('repository', 'branch'))
+                or not isinstance(config.get('encrypt_from_start', False), bool)):
+            raise HubError('Archivkonfiguration benötigt repository und branch als Text und optional encrypt_from_start als Wahrheitswert.')
     if repository is None:
         repository = os.environ.get('HUB_ARCHIVE_REPOSITORY', '').strip() or config.get('repository', '').strip()
     if branch is None:

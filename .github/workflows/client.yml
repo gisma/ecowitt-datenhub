@@ -1,4 +1,4 @@
-name: Hub-Client bereitstellen
+name: Build the download client
 on:
   push:
     tags: ['v*']
@@ -13,14 +13,14 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest discover -s tests -v
-      - name: Installierbaren Client bauen
+      - name: Build an installable wheel
         run: python -m pip wheel --no-deps . --wheel-dir dist
-      - name: Code-Release mit Client veröffentlichen
+      - name: Publish the client release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s\n' 'Installierbarer Hub-Client für Projekte. Messdaten liegen in getrennten data-Releases. Ein Datennutzer benötigt keine Ecowitt-Schlüssel.' > "$RUNNER_TEMP/client-notes.md"
+          printf '%s\n' 'Installable data download client. Measurements are available in separate data releases. Public downloads require no Ecowitt keys.' > "$RUNNER_TEMP/client-notes.md"
           gh release create "$GITHUB_REF_NAME" dist/*.whl --target "$GITHUB_SHA" --latest=false --title "Ecowitt-Hub-Client $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/client-notes.md"

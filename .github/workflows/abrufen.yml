@@ -1,21 +1,21 @@
-name: Wetterdaten abrufen
+name: Collect weather data
 on:
   workflow_dispatch:
     inputs:
       station:
-        description: "Stations-ID; leer für alle aktiven Stationen"
+        description: "Station ID (blank for all active stations)"
         required: false
         type: string
       von:
-        description: "Optionaler Beginn mit UTC-Versatz (nur zusammen mit bis)"
+        description: "Optional start with UTC offset (requires bis)"
         required: false
         type: string
       bis:
-        description: "Optionales Ende mit UTC-Versatz, exklusiv"
+        description: "Optional end with UTC offset (exclusive, requires von)"
         required: false
         type: string
       cycle:
-        description: "Auflösung für einen gezielten Nachabruf; leer für alle"
+        description: "Resolution for a backfill (blank for all)"
         required: false
         type: choice
         options: ['', '5min', '30min', '4hour', '1day']
@@ -41,26 +41,38 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Lokale Tests
+      - name: Run local tests
         run: |
           python -m pip install '.[verschluesselung]'
           python -m unittest discover -s tests -v
-      - name: Dauerhaften Arbeitsbestand laden
+      - name: Load archive encryption setting
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          archive_config = Path('config/archive.json')
+          if archive_config.is_file() and json.loads(archive_config.read_text(encoding='utf-8-sig')).get('encrypt_from_start') is True:
+              with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as env:
+                  print('ECOWITT_REQUIRE_ENCRYPTION=true', file=env)
+          PY
+      - name: Fetch the private archive
         env:
           GH_TOKEN: ${{ secrets.ECOWITT_ARCHIVE_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$GH_TOKEN" || { echo 'Secret ECOWITT_ARCHIVE_TOKEN fehlt.'; exit 1; }
+          test -n "$GH_TOKEN" || { echo 'Missing ECOWITT_ARCHIVE_TOKEN secret.'; exit 1; }
           gh auth setup-git --hostname github.com
           python -m ecowitt_hub.archive_store holen --checkout "$RUNNER_TEMP/archive"
-      - name: Vorhandene Datenreleases beim ersten Lauf übernehmen
+      - name: Restore the archive or import existing data releases on the first run
         id: archive
         env:
           GH_TOKEN: ${{ github.token }}
           ECOWITT_DATABASE_PASSPHRASE: ${{ secrets.ECOWITT_DATABASE_PASSPHRASE }}
         run: python -m ecowitt_hub.archive_store initialisieren --checkout "$RUNNER_TEMP/archive" --arbeitsordner "$RUNNER_TEMP/work"
-      - name: Verfügbare Historie inkrementell ergänzen
+      - name: Collect available history incrementally
         id: collect
         continue-on-error: true
         env:
@@ -80,19 +92,19 @@ jobs:
           if [ -n "$HUB_UNTIL" ]; then hub_args+=(--bis "$HUB_UNTIL"); fi
           if [ -n "$HUB_CYCLE" ]; then hub_args+=(--cycle "$HUB_CYCLE"); fi
           python -m ecowitt_hub "${hub_args[@]}"
-      - name: Arbeitsbestand einschließlich Teilfortschritt dauerhaft sichern
+      - name: Save collected data, including partial progress
         id: save
         if: always() && steps.archive.outcome == 'success' && steps.collect.outcome != 'skipped'
         env:
           GH_TOKEN: ${{ secrets.ECOWITT_ARCHIVE_TOKEN }}
           ECOWITT_DATABASE_PASSPHRASE: ${{ secrets.ECOWITT_DATABASE_PASSPHRASE }}
         run: python -m ecowitt_hub.archive_store sichern --checkout "$RUNNER_TEMP/archive" --arbeitsordner "$RUNNER_TEMP/work"
-      - name: Abruffehler melden
+      - name: Report collection failures
         if: steps.collect.outcome == 'failure'
         run: |
-          echo 'Der Abruf enthält Fehler. Abrufbericht im Datenrepository prüfen; gesicherter Fortschritt wird fortgesetzt.'
+          echo 'Collection was incomplete. Check the report in the private data repository. The next run resumes from the saved progress.'
           exit 1
-      - name: Bei Fehlern ausschließlich verschlüsselte Zusatzsicherung erstellen
+      - name: Build an encrypted recovery snapshot on failure
         id: recovery
         if: failure() && steps.archive.outcome == 'success' && steps.collect.outcome != 'skipped'
         continue-on-error: true
@@ -101,9 +113,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$ECOWITT_DATABASE_PASSPHRASE" || { echo 'Keine verschlüsselte Zusatzsicherung ohne Passphrase möglich.'; exit 1; }
+          test -n "$ECOWITT_DATABASE_PASSPHRASE" || { echo 'An encrypted recovery snapshot requires the passphrase.'; exit 1; }
           python -m ecowitt_hub.database sichern --daten "$RUNNER_TEMP/work" --datenbank "$RUNNER_TEMP/recovery/vollbestand.sqlite3"
-      - name: Verschlüsselte Zusatzsicherung aufbewahren
+      - name: Upload the encrypted recovery snapshot
         if: failure() && steps.recovery.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:

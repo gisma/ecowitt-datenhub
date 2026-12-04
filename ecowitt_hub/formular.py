@@ -164,19 +164,23 @@ def load(path):
     return validate(json.loads(Path(path).read_text(encoding='utf-8-sig')))
 
 
-def web_html():
+def web_html(*, station_config=REPO / 'config' / 'stations.json', dashboard=True):
     definition = schema()
-    station_config = REPO / 'config' / 'stations.json'
-    if station_config.is_file():
+    definition['stations'] = []
+    if station_config is not None and station_config.is_file():
         public = json.loads(station_config.read_text(encoding='utf-8-sig'))
         definition['stations'] = [
             {'id': row['id'], 'name': row['name']}
             for row in public['stations'] if row.get('enabled', True)
         ]
-    else:
-        definition['stations'] = []
     embedded = json.dumps(definition, ensure_ascii=False).replace('<', '\\u003c')
-    return (RESOURCES / 'formular.html').read_text(encoding='utf-8').replace('__FORMULAR_SCHEMA__', embedded)
+    template = (RESOURCES / 'formular.html').read_text(encoding='utf-8')
+    dashboard_link = (
+        '<a class="dashboard-link" id="dashboard-link" href="./dashboard/" '
+        'target="_blank" rel="noopener">Zum Wetterdashboard</a>'
+    )
+    return (template.replace('__DASHBOARD_LINK__', dashboard_link if dashboard else '')
+            .replace('__FORMULAR_SCHEMA__', embedded))
 
 
 def outside_repo(path):
@@ -194,7 +198,7 @@ def create(destination, web_only=False):
         from .formular_qgis import modules
         modules()
     destination.mkdir(parents=True)
-    (destination / 'webformular.html').write_text(web_html(), encoding='utf-8')
+    (destination / 'webformular.html').write_text(web_html(dashboard=False), encoding='utf-8')
     (destination / 'formular-schema.json').write_text(json.dumps(schema(), ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (destination / 'installation-leer.json').write_text(json.dumps(empty(), ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (destination / 'fotos').mkdir()

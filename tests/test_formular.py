@@ -101,7 +101,19 @@ class FormularTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / 'neues-projekt'
             create(path, web_only=True)
-            self.assertEqual((path / 'webformular.html').read_text(encoding='utf-8'), web_html())
+            self.assertEqual((path / 'webformular.html').read_text(encoding='utf-8'), web_html(dashboard=False))
             self.assertEqual(json.loads((path / 'installation-leer.json').read_text(encoding='utf-8')), empty())
             with self.assertRaises(FormularError):
                 create(path, web_only=True)
+
+    def test_published_form_uses_local_dashboard_and_one_configured_station(self):
+        with tempfile.TemporaryDirectory() as td:
+            config = Path(td) / 'stations.json'
+            config.write_text(json.dumps({'stations': [
+                {'id': 'synthetisch', 'name': 'Synthetische Prüfstation'},
+                {'id': 'inaktiv', 'name': 'Synthetisch und inaktiv', 'enabled': False},
+            ]}), encoding='utf-8')
+            page = web_html(station_config=config)
+            self.assertIn('id="dashboard-link" href="./dashboard/"', page)
+            self.assertIn('"stations": [{"id": "synthetisch", "name": "Synthetische Prüfstation"}]', page)
+            self.assertNotIn('"id": "inaktiv"', page)

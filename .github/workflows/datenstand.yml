@@ -1,25 +1,59 @@
-name: Datenstand veröffentlichen
+name: Publish public weather data
 on:
   workflow_dispatch:
     inputs:
       teilstand:
-        description: "Teilstand mit Abruffehlern oder ausstehenden Anfragen ausdrücklich freigeben"
+        description: "Allow publishing a partial collection with failed or pending requests"
         required: true
         type: boolean
         default: false
   workflow_run:
-    workflows: ['Wetterdaten abrufen']
+    workflows: ['Collect weather data']
     types: [completed]
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 concurrency:
   group: ecowitt-datenarchiv
   cancel-in-progress: false
 jobs:
+  publication-approved:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      enabled: ${{ steps.publication.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check publication setting
+        id: publication
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          config = Path('config/publication.json')
+          enabled = os.environ['EVENT_NAME'] == 'workflow_dispatch' or (
+              config.is_file() and json.loads(config.read_text(encoding='utf-8')).get('automatic') is True
+          )
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              print('enabled=' + str(enabled).lower(), file=output)
+          PY
   publish:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    needs: publication-approved
+    if: needs.publication-approved.outputs.enabled == 'true'
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment:
@@ -35,16 +69,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Gesicherten Vollbestand laden
+      - name: Fetch the private archive
         env:
           GH_TOKEN: ${{ secrets.ECOWITT_ARCHIVE_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$GH_TOKEN" || { echo 'Secret ECOWITT_ARCHIVE_TOKEN fehlt.'; exit 1; }
+          test -n "$GH_TOKEN" || { echo 'Missing ECOWITT_ARCHIVE_TOKEN secret.'; exit 1; }
           gh auth setup-git --hostname github.com
           python -m ecowitt_hub.archive_store holen --checkout "$RUNNER_TEMP/archive"
-      - name: Archivstand für die Veröffentlichung feststellen
+      - name: Identify the archive version
         id: source
         env:
           HUB_ALLOW_PARTIAL: ${{ inputs.teilstand }}
@@ -53,19 +87,19 @@ jobs:
           set -euo pipefail
           printf 'revision=%s\n' "$(git -C "$RUNNER_TEMP/archive" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           if [ "$HUB_ALLOW_PARTIAL" = true ]; then echo 'partial=true' >> "$GITHUB_OUTPUT"; else echo 'partial=false' >> "$GITHUB_OUTPUT"; fi
-      - name: Bereits veröffentlichten Stand erkennen
+      - name: Check whether this version was already published
         id: published
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/published-marker
           key: public-v2-${{ steps.source.outputs.revision }}-${{ hashFiles('config/freigabe.json', 'config/stations.json', 'ecowitt_hub/**/*.py', 'ecowitt_hub/*.json', 'ecowitt_hub/dashboard/**', 'web/**', '.github/workflows/datenstand.yml') }}-${{ steps.source.outputs.partial }}
           lookup-only: true
-      - name: SQLCipher nur für verschlüsselte Vollbestände bereitstellen
+      - name: Install SQLCipher if the private archive is encrypted
         if: steps.published.outputs.cache-hit != 'true'
         shell: bash
         run: |
           if [ -d "$RUNNER_TEMP/archive/sealed" ]; then python -m pip install '.[verschluesselung]'; fi
-      - name: Freigegebenen SQLite-Auszug und Dashboard erstellen
+      - name: Build the public SQLite extract and dashboard
         if: steps.published.outputs.cache-hit != 'true'
         env:
           ECOWITT_DATABASE_PASSPHRASE: ${{ secrets.ECOWITT_DATABASE_PASSPHRASE }}
@@ -80,7 +114,7 @@ jobs:
           python -c 'import sys; from pathlib import Path; from ecowitt_hub.formular import web_html; Path(sys.argv[1]).write_text(web_html(), encoding="utf-8")' "$RUNNER_TEMP/site/index.html"
           mkdir -p "$RUNNER_TEMP/site/dashboard"
           cp -a "$RUNNER_TEMP/public/." "$RUNNER_TEMP/site/dashboard/"
-      - name: Freigegebenen Datenstand als Release versionieren
+      - name: Publish a versioned data release
         if: steps.published.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -89,8 +123,8 @@ jobs:
         run: |
           set -euo pipefail
           hub_release_tag="data-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          python -c 'import json, os; from pathlib import Path; root=Path(os.environ["RUNNER_TEMP"]); index=json.loads((root / "public/public-index.json").read_text()); (root / "notes.md").write_text("Freigegebener SQLite-Auszug. Version: " + index["version"] + "\nAbrufstatus: " + index["collection_status"] + "\nInterne Originalantworten und nicht freigegebene Metadaten sind nicht enthalten.\n", encoding="utf-8")'
-          gh release create "$hub_release_tag" "$RUNNER_TEMP/public/"*.sqlite3 "$RUNNER_TEMP/public/public-index.json" --draft --target "$GITHUB_SHA" --title "Freigegebene Wetterdaten $hub_release_tag" --notes-file "$RUNNER_TEMP/notes.md"
+          python -c 'import json, os; from pathlib import Path; root=Path(os.environ["RUNNER_TEMP"]); index=json.loads((root / "public/public-index.json").read_text()); (root / "notes.md").write_text("Public SQLite extract. Version: " + index["version"] + "\nCollection status: " + index["collection_status"] + "\nThis release contains readings and metadata selected for public export.\n", encoding="utf-8")'
+          gh release create "$hub_release_tag" "$RUNNER_TEMP/public/"*.sqlite3 "$RUNNER_TEMP/public/public-index.json" --draft --target "$GITHUB_SHA" --title "Public weather data $hub_release_tag" --notes-file "$RUNNER_TEMP/notes.md"
           gh release edit "$hub_release_tag" --draft=false --latest
       - uses: actions/configure-pages@v5
         if: steps.published.outputs.cache-hit != 'true'
@@ -98,15 +132,15 @@ jobs:
         if: steps.published.outputs.cache-hit != 'true'
         with:
           path: ${{ runner.temp }}/site
-      - name: Dashboard auf GitHub Pages veröffentlichen
+      - name: Deploy the dashboard to GitHub Pages
         if: steps.published.outputs.cache-hit != 'true'
         id: deployment
         uses: actions/deploy-pages@v4
-      - name: Erfolgreiche Veröffentlichung merken
+      - name: Record successful publication
         if: steps.published.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/published-marker"
-          echo 'veröffentlicht' > "$RUNNER_TEMP/published-marker/ok"
+          echo 'published' > "$RUNNER_TEMP/published-marker/ok"
       - uses: actions/cache/save@v4
         if: steps.published.outputs.cache-hit != 'true'
         with:

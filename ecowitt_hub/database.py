@@ -77,12 +77,12 @@ def outside_repo(path):
 
 
 def encryption_required(at=None):
-    return (at or now()) >= CUTOVER
+    return os.environ.get('ECOWITT_REQUIRE_ENCRYPTION') == 'true' or (at or now()) >= CUTOVER
 
 
 def guard_plaintext(at=None):
     if encryption_required(at):
-        raise HubError('Seit 15.12.2026, 00:00 Europe/Berlin sind unverschlüsselte Vollbestand-Ausgaben gesperrt.')
+        raise HubError('Für dieses Archiv sind unverschlüsselte Vollbestand-Ausgaben gesperrt.')
 
 
 def passphrase(settings=None):

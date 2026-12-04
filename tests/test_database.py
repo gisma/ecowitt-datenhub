@@ -290,6 +290,18 @@ class VaultTests(unittest.TestCase):
     def save(self):
         return save(self.checkout,self.config,source_repository='synthetisch/code',source_commit='a'*40,work_root=self.work)
 
+    def test_new_single_station_installation_can_encrypt_before_cutover(self):
+        with patch.dict(os.environ, {'ECOWITT_REQUIRE_ENCRYPTION': 'true'}), \
+                patch('ecowitt_hub.database.now', return_value=CURRENT):
+            self.save()
+        tracked = git(self.checkout, 'ls-tree', '-r', '--name-only', 'HEAD').splitlines()
+        self.assertIn('sealed/manifest.json', tracked)
+        self.assertFalse(any(path.startswith('data/') for path in tracked))
+        output = self.folder / 'published'
+        with vault_store.snapshot(self.checkout) as encrypted:
+            public = publication.publish(encrypted, output, policy(), KEY)
+        self.assertEqual(len(public['stations']), 1)
+
     def test_secure_runner_resume_preserves_originals_and_stages_only_ciphertext(self):
         before=git(self.checkout,'rev-parse','HEAD');self.save()
         changes=git(self.checkout,'diff','--name-only',before,'HEAD').splitlines()

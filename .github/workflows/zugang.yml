@@ -1,4 +1,4 @@
-name: Ecowitt-Zugang prüfen
+name: Check Ecowitt credentials
 on:
   workflow_dispatch:
 permissions:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Schlüssel mit lesender Gerätelisten-Abfrage prüfen
+      - name: Validate the keys with a read-only device list request
         env:
           ECOWITT_APPLICATION_KEY: ${{ secrets.ECOWITT_APPLICATION_KEY }}
           ECOWITT_API_KEY: ${{ secrets.ECOWITT_API_KEY }}

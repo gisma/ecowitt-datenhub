@@ -1,12 +1,12 @@
 // Ausschließlich synthetische Installationen. Keine realen Geräte oder Netzabrufe.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const definition=JSON.parse(fs.readFileSync(root+'ecowitt_hub/formular_schema.json','utf8'));
-definition.stations=JSON.parse(fs.readFileSync(root+'config/stations.json','utf8')).stations
-  .filter(station=>station.enabled!==false).map(({id,name})=>({id,name}));
 const template=fs.readFileSync(root+'ecowitt_hub/formular.html','utf8');
 const script=template.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 const context={document:{getElementById:()=>({textContent:JSON.stringify(definition)})}};
@@ -30,15 +30,20 @@ for(const date of ['2026-02-30T00:00:00Z','2026-01-01T00:00:00','2026-01-01T00:0
 const invalid=structuredClone(fixture);invalid.mappings[0].verification='bestaetigt';assert.throws(()=>validate(invalid));
 const html=fs.readFileSync(root+'web/index.html','utf8');
 const embedded=html.match(/<script id="form-schema" type="application\/json">([^]*?)<\/script>/)[1];
-assert.deepEqual(JSON.parse(embedded),definition);
-assert.equal(html.replace(embedded,'__FORMULAR_SCHEMA__'),template);
+assert.deepEqual(JSON.parse(embedded),{...definition,stations:[]});
+assert.equal(html.replace(embedded,'__FORMULAR_SCHEMA__')
+  .replace(/<a class="dashboard-link"[^>]+>[^<]+<\/a>/,'__DASHBOARD_LINK__'),template);
+definition.stations=[
+  {id:'synthetisch-eins',name:'Synthetische Prüfstation 1'},
+  {id:'synthetisch-zwei',name:'Synthetische Prüfstation 2'},
+];
 const browserScript=`<script>
 (async()=>{const result=document.createElement('output');result.id='browser-test-result';document.body.append(result);let checks=0;
 const check=(condition,label)=>{if(!condition)throw Error(label);checks++;};
 try{
 const synthetic=${JSON.stringify(fixture).replaceAll('<','\\u003c')};
 check(document.querySelectorAll('[role=tab]').length===20,'20 Tabs');
-check(document.getElementById('dashboard-link').href.endsWith('/ecowitt-datenhub/dashboard/'),'Direkter Link zum Wetterdashboard');
+check(document.getElementById('dashboard-link').getAttribute('href')==='./dashboard/','Direkter Link zum Dashboard derselben Installation');
 check(document.querySelectorAll('.intake-flow li').length===4,'Ablauf mit vier Schritten');
 check(form.elements.model.value===''&&document.querySelector('#device-cards a[href*="GW3000Manual.pdf"]'),'Hub-Handbuch vor Modellauswahl');
 check(schema.model_references.GW3000.image.includes('GW3000'),'Zugeordnetes Herstellerfoto');
@@ -112,6 +117,8 @@ result.textContent='OK: '+checks+' Browserprüfungen, ausschließlich synthetisc
 }catch(error){result.textContent='FEHLER: '+error.message;}
 })();
 </script>`;
-const offlineHtml=html.replace('</head>',`<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src data:"></head>`);
-fs.writeFileSync('/tmp/ecowitt-web-browser-synthetisch.html',offlineHtml.replace('</body>',browserScript+'</body>'));
-console.log('JavaScript: Kapazitäten, Versetzung, Zeitangaben, Nachweispflicht und generierte HTML-Datei geprüft. Synthetischer Browserprüffall unter /tmp/ecowitt-web-browser-synthetisch.html.');
+const offlineHtml=html.replace(embedded,JSON.stringify(definition).replaceAll('<','\\u003c'))
+  .replace('</head>',`<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src data:"></head>`);
+const browserFixture=join(tmpdir(),'ecowitt-web-browser-synthetisch.html');
+fs.writeFileSync(browserFixture,offlineHtml.replace('</body>',browserScript+'</body>'));
+console.log('JavaScript: Kapazitäten, Versetzung, Zeitangaben, Nachweispflicht und generierte HTML-Datei geprüft. Synthetischer Browserprüffall unter '+browserFixture+'.');
