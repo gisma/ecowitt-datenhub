@@ -1,74 +1,72 @@
-# Ecowitt-Datenhub
+# Ecowitt Data Hub
 
-Der Hub sichert die Messhistorie der vier konfigurierten Ecowitt-Stationen über **GitHub Actions**. Er ergänzt inkrementell, erhält Originalantworten und Herkunft und benötigt keinen eigenen Server. Messdaten liegen außerhalb dieses Code-Repos im getrennten Datenrepository.
+Archive the history of Ecowitt weather stations with **GitHub Actions**. The hub collects incrementally, preserves original API responses and records where the derived data comes from. It runs without a dedicated server and keeps weather data in a separate repository.
 
-Aus dem Vollbestand entsteht nach einer Freigabeliste eine **öffentliche SQLite-Datenbank mit Dashboard und Download**. Für E-Forest One, WS3900A-Michelbach, Langendorf 25B und W1000-WIFI23C6 sind die dokumentierten Außenmessreihen freigegeben. Indoor-, Batterie- und Diagnose-/Zusatzdaten bleiben ausgeschlossen. Präzise Feldstandorte, Gerätekennungen und Fotos werden nicht automatisch veröffentlicht.
+An explicit publication policy controls the **public SQLite database, dashboard and downloads**. This deployment publishes documented outdoor measurements from E-Forest One, WS3900A-Michelbach, Langendorf 25B and W1000-WIFI23C6. The public export excludes indoor readings, battery status and diagnostics. Exact sensor locations require a separate release decision. Device identifiers and photographs stay in the private archive.
 
-**Umschaltung am 15.12.2026 um 00:00 Uhr Europe/Berlin:** Ab dann werden neue oder aktualisierte Vollbestände ausschließlich mit SQLCipher verschlüsselt dauerhaft gesichert. Bereits vorhandene Vorlaufbestände bleiben bestehen. Die Grenze gilt auch für nachgeladene alte Messwerte. Fehlende oder fehlerhafte Verschlüsselung führt zum Abbruch, nicht zu einer Klartext-Ersatzsicherung.
+[Create your own data hub](https://github.com/gisma/ecowitt-datahub-template) · [English setup guide](docs/setup-en.md) · [Public weather dashboard](https://gisma.github.io/ecowitt-datenhub/dashboard/) · [Field recording form](https://gisma.github.io/ecowitt-datenhub/)
 
-Für eine eigene Installation gibt es eine [englische Einrichtungsanleitung](docs/setup-en.md).
+## Setup and operation
 
-## Einrichtung und Bedienung
+1. Set up your own Ecowitt credentials and private archive. [English setup guide](docs/setup-en.md).
+2. Add the Actions secret `ECOWITT_DATABASE_PASSPHRASE` and keep the passphrase in a password manager.
+3. Run **Collect weather data**. Set `ECOWITT_HUB_ENABLED=true` to schedule collection at minute 17 of each hour.
+4. To publish readings, review `config/freigabe.json`, select **GitHub Actions** as the publishing source in **Settings → Pages**, and run **Publish public weather data**. With `"automatic": true` in `config/publication.json`, successful collections on the default branch trigger publication. Publishing a partial collection requires explicit approval in a manual run.
 
-1. Die bestehende Ecowitt-/Archivkonfiguration einrichten: [GitHub-Betrieb](docs/github.md).
-2. Das zusätzliche Actions Secret `ECOWITT_DATABASE_PASSPHRASE` vor dem Stichtag setzen. Es muss getrennt vom Datenrepository verwahrt werden; nicht hier oder in Befehlsargumenten eintragen.
-3. Unter **Settings → Pages → Source** **GitHub Actions** wählen.
-4. **Collect weather data** starten. Mit `ECOWITT_HUB_ENABLED=true` läuft der Abruf stündlich zur Minute 17.
-5. **Publish public weather data** erstellt einen öffentlichen SQLite-Auszug und das Dashboard auf GitHub Pages. Mit `"automatic": true` in `config/publication.json` startet die Veröffentlichung nach erfolgreichen Abrufen auf dem Standardbranch automatisch. Unvollständige Stände benötigen eine ausdrückliche manuelle Freigabe.
+New installations created from the template encrypt the private archive from the first collection. This existing deployment switches to encrypted SQLCipher snapshots at **00:00 Europe/Berlin on 15 December 2026**. The switch applies to archives saved from that point onward, including newly collected historical measurements. Previously stored legacy snapshots are retained. The save operation fails if encryption fails or the passphrase is missing.
 
-[SQLite, Freigaben, Stichtag und Wiederherstellung](docs/sqlite.md) · [Daten herunterladen](docs/downloads.md) · [Prüfstand](docs/pruefstand.md)
+[GitHub operation (German)](docs/github.md) · [SQLite, publication policy and recovery (German)](docs/sqlite.md) · [Download instructions (German)](docs/downloads.md)
 
-## Datenweg
+## Data flow
 
 ```text
-Ecowitt-Cloud → inkrementeller Abruf → vollständiger Bestand
-                                           │
-                     ab dem Stichtag: verschlüsselte SQLite-Sicherung
-                                           │
-                              Freigabeliste für Außenmesswerte
-                                           │
-                           öffentlicher SQLite-Auszug
-                                           │
-                              Dashboard und Downloads
+Ecowitt Cloud → incremental collection → complete private archive
+                                                   │
+                                         public release policy
+                                                   │
+                                         public SQLite extract
+                                                   │
+                                          dashboard and downloads
 ```
 
-Der Vollbestand enthält stationsweise Originalantworten und Tabellen, Abrufberichte, Feldmetadaten und zeitabhängige Sensorzuordnungen. Ab dem Stichtag liegt er im Datenrepository unter `sealed/`: verschlüsselte Dateistücke und ein Prüfsummenmanifest ergeben zusammen eine vollständige SQLCipher-Datenbank. Der temporäre Klartext-Arbeitsbestand bleibt auf dem Runner. Fehlerartefakte enthalten ausschließlich eine erfolgreich geprüfte verschlüsselte Zusatzsicherung.
+The private archive contains original responses, derived tables, reports, provenance and any documented sensor deployments. Encrypted snapshots are stored under `sealed/`. Checksummed chunks reassemble into one SQLCipher database. The temporary plaintext working copy stays on the GitHub runner. When a recovery artifact can be produced and verified after a failure, it is encrypted.
 
-Das Dashboard bietet Stationswahl, Kacheln der freigegebenen Messgrößen, Zeitreihen, Datums-/Auflösungswahl, Messwerttabelle und CSV-/SQLite-Download. Es zeigt den tatsächlichen gespeicherten Datenstand, keine behauptete Live-Verbindung. Einheiten werden aus den Originalantworten übernommen. Eine fehlende Einheit bleibt unbekannt.
+The dashboard offers station and measurement selection, charts, day, week and month views, a measurement table, and CSV and SQLite downloads. It displays the latest archived data. Units come from the original responses. Missing units remain unknown.
 
-Der öffentliche Auszug wird als neue Datenbank aus erlaubten Messreihen gebaut. Vor dem Stichtag liest er direkt aus den Stationstabellen und baut keine verschlüsselte Vollkopie auf. Das Dashboard fragt die öffentliche SQLite-Datei direkt im Browser ab. Tag, Woche und Monat werden über indizierte Zeitbereiche geladen; HTTP-Range-Abfragen übertragen nur die benötigten Datenbankseiten. Zusätzliche JSON-Messreihenkopien entfallen. Identische bereits veröffentlichte Archiv- und Programmstände werden übersprungen. Der bisherige öffentliche ZIP-Ausgabeweg wird dadurch ersetzt. Vorhandene ZIP-Vorlaufreleases bleiben mit dem Downloadclient nutzbar. Öffentlich freigegebene Downloads enthalten keine privaten API-Originalantworten.
+The exporter builds a fresh SQLite database from permitted readings. The dashboard queries that database in the browser. Indexed time ranges and HTTP range requests limit transfers to the database pages needed for the current view. An identical archive and code version is skipped after successful publication. The download client also supports older public ZIP releases.
 
-## Abruf und Herkunft
+## Collection and provenance
 
-Der Erstabruf übernimmt die verfügbare Historie; weitere Läufe ergänzen Lücken und prüfen den letzten Anschlusstag erneut. Alle Auflösungen bleiben getrennt:
+The first run collects the history available from Ecowitt. Later runs fill gaps and recheck the most recent covered day. The four resolutions are stored separately.
 
-| Auflösung | Dokumentierte Cloud-Aufbewahrung |
-|---|---|
-| `5min` | 90 Tage |
-| `30min` | 365 Tage |
-| `4hour` | 730 Tage |
-| `1day` | 1460 Tage |
+| Resolution | Documented cloud retention |
+|---|---:|
+| `5min` | 90 days |
+| `30min` | 365 days |
+| `4hour` | 730 days |
+| `1day` | 1,460 days |
 
-Der Hub verwendet nur freigegebene lesende Ecowitt-Endpunkte. `device/callbacks` liefert die verfügbaren historischen Gruppen; deren Originalantwort wird ebenfalls erhalten. Kameramedien gehören nicht zum Messreihenarchiv. Ein Cloud-Kanal belegt keinen Messort. Änderungen der Sensorposition benötigen bestätigte Zuordnungen mit Gültigkeitszeiträumen.
+The hub uses official read-only Ecowitt endpoints. The `device/callbacks` response is archived alongside the historical responses. Camera media is outside the measurement archive. Sensor-to-site assignments require their own evidence and validity periods.
 
-Ein Lauf bearbeitet höchstens 500 Historienanfragen und sichert auch Teilfortschritt. GitHub-Zeitpläne können sich verzögern; nicht mehr in der Cloud vorhandene Messwerte lassen sich nicht zurückholen. Ein erfolgreicher Abruf beweist keine lückenlosen oder fachlich validierten Messungen.
+A run processes at most 500 historical requests and saves completed work. GitHub may delay scheduled runs. The API can only return history within its retention window. Use the collection report to distinguish a successful run from a complete, validated time series. [Ecowitt API](https://doctest.ecowitt.net/) · [History endpoint](https://doctest.ecowitt.net/device-data-api/getting-device-history-data).
 
-## Feldaufnahme
+## Field recording
 
-Das [Webformular](web/index.html) und die [QField-Vorlage](templates/qfield/) beschreiben Hub und unabhängig verortete Sensoren. Die Modellreferenz ersetzt keine Prüfung des tatsächlichen Geräts. [QField-Anleitung](docs/qfield.md).
+The [web form](web/index.html) and [QField project files](templates/qfield/) document gateways, sensor locations and deployment periods. The device reference helps identify models. Confirm the actual device and channel in the field. The interface labels are currently in German. [QField guide (German)](docs/qfield.md).
 
-Geprüfte lokale Aufnahmen können mit `python -m ecowitt_hub.database feldaufnahme` in den privaten Vollbestand übernommen werden. Nur bestätigte Geräte-/Kanal- und Cloud-Zuordnungen verbinden Messwerte mit Sensorstandorten. Eine QFieldCloud-Verbindung ist nicht automatisch eingerichtet. [Übernahme und Datenbanksichten](docs/sqlite.md#feldaufnahmen-übernehmen).
+Keep JSON records and photographs outside the code repository. Use `python -m ecowitt_hub.database feldaufnahme` to import reviewed records into the private archive. Confirmed device, channel and cloud-field assignments connect measurements to sensor locations. Use QFieldSync or QFieldCloud separately if your workflow requires it. [Field record import (German)](docs/sqlite.md#feldaufnahmen-übernehmen).
 
-## Entwicklung
+## Development
 
 ```bash
 python -m pip install '.[verschluesselung]'
 python -m unittest discover -s tests -v
 node tests/pruefe_dashboard.mjs
+node tests/pruefe_formular_web.mjs
 ```
 
-Die Zusatzabhängigkeit wird für die SQLCipher-Prüfungen benötigt; der öffentliche Downloadclient verwendet nur die Python-Standardbibliothek. Die Testdaten sind ausdrücklich synthetisch. Lokale Prüfungen ersetzen keinen produktiven GitHub-Actions-Lauf. [Prüfstand und Grenzen](docs/pruefstand.md).
+The SQLCipher dependency is used by encrypted archive operations and their tests. The public download client uses the Python standard library. Tests use synthetic inputs. [Test history and limits (German)](docs/pruefstand.md).
 
-Das Kursprojekt `winterwald-palm` verwendet den installierten Hub-Downloadclient und eine eigene Stationsauswahl. Es benötigt keine Ecowitt-Schlüssel. Der Client hält die gewählte Release-ID fest, bis ausdrücklich aktualisiert wird.
+The `winterwald-palm` course project uses the installed download client with its own station selection. The client pins the selected release until explicitly updated. Public downloads require no Ecowitt credentials.
 
-Quellen: [Ecowitt API](https://doctest.ecowitt.net/), [Historische Daten](https://doctest.ecowitt.net/device-data-api/getting-device-history-data), [SQLCipher](https://www.zetetic.net/sqlcipher/sqlcipher-api/), [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
+[MIT License](LICENSE) · [SQLCipher](https://www.zetetic.net/sqlcipher/sqlcipher-api/) · [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)

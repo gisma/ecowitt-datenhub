@@ -4,7 +4,7 @@ Archive the history of your Ecowitt weather stations with GitHub Actions. The hu
 
 ## 1. Create your repositories
 
-Use **Use this template → Create a new repository**. This creates your code repository. Create a second, **private** repository for your data and initialize it with a README on `main`.
+Open the template on GitHub and select **Use this template → Create a new repository**. This creates your code repository. Create a second, **private** repository for your data and initialize it with a README on `main`. [Ecowitt Data Hub template](https://github.com/gisma/ecowitt-datahub-template).
 
 In the code repository, open **Settings → Secrets and variables → Actions**. Add the following variable and secrets.
 
