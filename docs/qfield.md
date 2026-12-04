@@ -2,7 +2,7 @@
 
 Das Formular beschreibt **eine lokale Ecowitt-Installation pro Projektordner**. Der Hub ist die Wurzel; seine Funkgeräte und Messorte liegen darunter. Ein Sensor erhält eigene Koordinaten, Einbaudaten und einen gültigen Einsatzzeitraum. Der Standort des Hubs wird nicht als Sensorstandort übernommen.
 
-Webformular und QField werden aus derselben Vorlage `ecowitt_hub/formular_schema.json` erzeugt. Aufnahmedaten gehören außerhalb des Code-Repos.
+Webformular und QField (`templates/qfield/`, **Schema Version 3** einschließlich Aufkleber-Scan, Aufkleberfoto und Zuordnungsprüfung) werden aus derselben Vorlage `ecowitt_hub/formular_schema.json` erzeugt. Aufnahmedaten gehören außerhalb des Code-Repos. Für entlegene Wald- und Feldstandorte ohne Mobilfunknetz (z. B. mit Mini-DGPS) ist QField (`feldaufnahme.gpkg` + `feldaufnahme.qgs`) das primäre Offline-Werkzeug; das Webformular dient der Offline-/Desktop-Prüfung und Nachbearbeitung. Beide Oberflächen unterstützen Deutsch und Englisch (`DE | EN` im Webformular bzw. `--lang de|en` bei der QField-Projekterzeugung).
 
 Im [Online-Webformular](https://gisma.github.io/ecowitt-datenhub/) kannst du eine aktive Station aus der Projektkonfiguration wählen. Der Name und die Stations-ID werden vorausgefüllt. Geräte, Standorte und Einsatzzeiten trägst du nach der Prüfung vor Ort ein. Über **Hilfe** öffnest du die Erläuterung zur jeweiligen Eingabe. Die Modelllisten zeigen passende Ecowitt- und Fine-Offset-Bezeichnungen und die verfügbaren Herstellerunterlagen. Abweichende Typenschildangaben kannst du frei erfassen. Rechts stehen zur gewählten Gruppe die Handbücher und verfügbaren Herstellerfotos bereits vor der Modellwahl. Über **Zum Wetterdashboard** gelangst du zur öffentlichen Messwertansicht.
 
@@ -37,10 +37,10 @@ Für QField werden ein QGIS-Projekt und ein GeoPackage benötigt. Erzeugen läss
 Unter Linux aus dem Code-Repo:
 
 ```bash
-QT_QPA_PLATFORM=offscreen /usr/bin/python3 -m ecowitt_hub.formular erstellen --ziel ../ecowitt-feldaufnahme
+QT_QPA_PLATFORM=offscreen /usr/bin/python3 -m ecowitt_hub.formular create --output ../ecowitt-feldaufnahme --lang de
 ```
 
-`../ecowitt-feldaufnahme` ist ein selbst gewählter neuer Projektordner, kein Stationsname. Unter Windows dieselbe Modulzeile mit `python` aus einer zur QGIS-Installation gehörenden Python-Umgebung ausführen; QGIS-Version und Installationspfad bestimmen den jeweiligen Starter. Alternativ die bereitgestellte leere Projektvorlage aus `templates/qfield/` vollständig in einen neuen Ordner außerhalb des Code-Repos kopieren.
+Der bisherige deutsche Alias `erstellen --ziel …` bleibt erhalten; mit `--lang en` werden englische Layer- und Feldbezeichnungen im QField-Projekt erzeugt. `../ecowitt-feldaufnahme` ist ein selbst gewählter neuer Projektordner, kein Stationsname. Unter Windows dieselbe Modulzeile mit `python` aus einer zur QGIS-Installation gehörenden Python-Umgebung ausführen; QGIS-Version und Installationspfad bestimmen den jeweiligen Starter. Alternativ die bereitgestellte leere Projektvorlage aus `templates/qfield/` (Schema v3) vollständig in einen neuen Ordner außerhalb des Code-Repos kopieren.
 
 Der Ordner enthält:
 

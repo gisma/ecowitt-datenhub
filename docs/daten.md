@@ -6,7 +6,7 @@ Du legst selbst fest, welche Stationen der Hub führt. Eine Station kann einem E
 
 Die Stationsliste enthält nur `id`, `name`, `enabled` und `fields`. Schlüssel und Gerätekennungen werden separat konfiguriert. `config/stations.example.json` enthält nur deaktivierte Strukturbeispiele. Änderungen der Stationsliste sind unabhängig von Änderungen des Codes möglich.
 
-Ab dem 15.12.2026, 00:00 Uhr Europe/Berlin liegt der dauerhaft gesicherte Vollbestand ausschließlich verschlüsselt in SQLite. Die hier beschriebenen Stationspfade bleiben darin bytegetreu erhalten und werden für den nächsten Abruf in einen flüchtigen Arbeitsordner wiederhergestellt. [Sicherung und Wiederherstellung](sqlite.md).
+Der vollständige Arbeitsbestand liegt im separaten, zugriffsgeschützten privaten Git-Datenrepository unter `data/` (`data/stations/…`, `data/reports/…`, `data/field/…`). `.gitattributes` (`* -text`) erhält Originalbytes unverändert. [Archiv, Freigabe und SQLite](sqlite.md).
 
 ## Rohantwort und Tabelle
 

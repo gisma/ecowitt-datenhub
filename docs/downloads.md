@@ -1,13 +1,13 @@
 # Messdaten herunterladen
 
-Für öffentliche Daten brauchst du keine Ecowitt-Schlüssel und keine Datenbank-Passphrase.
+Für öffentliche Daten brauchst du keine Ecowitt-Schlüssel.
 
-1. Im Dashboard die Station wählen. Die Kacheln zeigen deren freigegebene Messgrößen.
-2. Eine Messgröße, Auflösung und gegebenenfalls den Zeitraum wählen. Die Zeiten stehen in UTC.
+1. Im Dashboard die Station wählen (Sprachumschaltung `DE | EN` oben rechts, Zeitanzeige `UTC` oder `Lokalzeit` links). Die Kacheln zeigen deren freigegebene Messgrößen.
+2. Eine Messgröße, Auflösung und gegebenenfalls den Zeitraum wählen. Datumsfilter, CSV- und SQLite-Exporte verwenden stets UTC.
 3. **Auswahl als CSV** lädt genau diese Auswahl. **SQLite herunterladen** lädt den gesamten öffentlichen Auszug mit allen freigegebenen Stationen.
 4. Datei außerhalb des Kurs-/Code-Repos ablegen. Die Datenversion für die Auswertung festhalten.
 
-Die öffentliche Datenbank heißt `public-<Datenstand>.sqlite3` und liegt zusätzlich mit `public-index.json` in einem versionierten `data-…`-Release des Code-Repos. Ein übliches SQLite-Werkzeug kann sie ohne Passphrase öffnen. Der Index nennt Datenstand und letzten Abruf. Nicht freigegebene Inhalte sind in dieser Datei nicht enthalten. Die vollständige verschlüsselte Betreiber-Datenbank ist ein anderes Produkt.
+Die öffentliche Datenbank heißt `public-<Datenstand>.sqlite3` und liegt zusätzlich mit `public-index.json` in einem versionierten `data-…`-Release des Code-Repos. Ein übliches SQLite-Werkzeug kann sie direkt öffnen. Der Index nennt Datenstand und letzten Abruf. Nicht freigegebene Inhalte und per `exclude_fields` ausgeschlossene Sensoren sind in dieser Datei nicht enthalten. Das vollständige private Datenarchiv liegt getrennt im privaten Datenrepository.
 
 Das Dashboard zeigt einen gespeicherten Stand. Ausfälle oder noch ausstehende Anfragen führen standardmäßig zu keiner neuen Veröffentlichung. Eine manuell freigegebene unvollständige Fassung ist als Teilstand erkennbar.
 
@@ -22,7 +22,7 @@ py -m pip install PFAD-ZUR-NEUEN-WHL-DATEI
 py -m ecowitt_hub laden --repository gisma/ecowitt-datenhub --station langendorf-25b --jahr 2026 --data-root C:\Projektdaten\ecowitt
 ```
 
-Der WHL-Pfad und Datenordner sind Platzhalter. Unter Linux entsprechend `python` aus einer aktivierten eigenen Python-Umgebung verwenden. Für den öffentlichen Download ist die Zusatzabhängigkeit `verschluesselung` nicht nötig.
+Der WHL-Pfad und Datenordner sind Platzhalter. Unter Linux entsprechend `python` aus einer aktivierten eigenen Python-Umgebung verwenden. Der Client benötigt nur die Python-Standardbibliothek. Alternativ zu `laden`/`--jahr`/`--aktualisieren` stehen die englischen Befehle `download`/`--year`/`--update` bereit.
 
 Der Client lädt den öffentlichen SQLite-Auszug und verwendet bereits geladene Stände erneut. Daraus erzeugt er Tagestabellen ausschließlich für die gewählten Stationen und Jahre. Die heruntergeladene öffentliche SQLite-Datei bleibt als Herkunft erhalten; sie kann auch weitere öffentlich freigegebene Stationen enthalten. Die Analyseauswahl ist davon getrennt.
 
