@@ -96,8 +96,8 @@ GitHub-Zeitpläne können sich verzögern oder ausfallen. Bereits aus der Cloud 
 Die neue Version von **Datenstand veröffentlichen** ersetzt den bisherigen öffentlichen ZIP-Export. Sie läuft nach erfolgreichen Abrufen automatisch oder manuell über **Run workflow**:
 
 1. Den gesicherten Arbeitsbestand aus dem Datenrepository lesen; keine erneute Ecowitt-Abfrage.
-2. `config/freigabe.json` anwenden und eine neue öffentliche `public.sqlite3` erstellen.
-3. `public.sqlite3` und `public-index.json` als versioniertes `data-…`-Release bereitstellen.
+2. `config/freigabe.json` anwenden und eine neue öffentliche `public-<Datenstand>.sqlite3` erstellen.
+3. die SQLite-Datei und `public-index.json` als versioniertes `data-…`-Release bereitstellen.
 4. Das Dashboard mit den aus demselben Auszug abgeleiteten Browserdateien auf GitHub Pages veröffentlichen.
 
 Vor dem Stichtag werden die freigegebenen Stationstabellen direkt eingelesen. Dafür wird keine verschlüsselte Vollkopie aufgebaut und keine Passphrase benötigt. Ab dem Stichtag wird der bestehende verschlüsselte Vollbestand geöffnet. Identische bereits veröffentlichte Archiv-, Freigabe- und Programmstände werden anhand einer kleinen Cache-Markierung übersprungen. Die technischen Tests laufen im eigenen Testworkflow bei Codeänderungen; sie werden nicht für jede Veröffentlichung wiederholt.

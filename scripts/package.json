@@ -1,0 +1,7 @@
+{
+  "name": "ecowitt-sqlite-browser",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "node build-sqlite-browser.mjs"},
+  "devDependencies": {"esbuild": "0.25.0", "sql.js-httpvfs": "0.8.12"}
+}

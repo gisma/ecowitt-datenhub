@@ -144,22 +144,23 @@ class DatabaseTests(unittest.TestCase):
         try:self.assertEqual(db.execute('SELECT count(*) FROM assigned_observations').fetchone()[0],3)
         finally:db.close()
         target=self.folder/'public';index=publication.publish(self.db,target,policy(),KEY)
-        raw=(target/'public.sqlite3').read_bytes()
+        raw=(target/index['database_file']).read_bytes()
         for private in (b'SYNTHETISCH-GERAET',b'SYNTHETISCH-HUB',b'SYNTHETISCH-MESSORT',b'50.001',b'outdoor.humidity',self.raw):
             self.assertNotIn(private,raw)
-        db=sqlite3.connect(target/'public.sqlite3')
+        db=sqlite3.connect(target/index['database_file'])
         try:
             self.assertEqual(db.execute('SELECT count(*) FROM observations').fetchone()[0],3)
             self.assertEqual(db.execute('SELECT count(*) FROM periods').fetchone()[0],0)
             self.assertEqual(db.execute('SELECT DISTINCT station_id FROM observations').fetchall(),[('oeffentlich',)])
             public_rows=db.execute('SELECT timestamp_utc,value,unit_id,cycle,qc FROM observations ORDER BY timestamp_utc').fetchall()
         finally:db.close()
-        entry=index['stations'][0]['series'][0];browser=json.loads((target/entry['file']).read_bytes())
-        self.assertEqual([tuple(dict(zip(browser['columns'],r))[k] for k in ('timestamp_utc','value','unit_id','cycle','qc')) for r in browser['observations']],public_rows)
-        self.assertTrue(index['version'].startswith('data-'));self.assertNotIn('sha256',index);self.assertNotIn('sha256',entry)
+        entry=index['stations'][0]['series'][0]
+        self.assertIsInstance(entry['series_key'], int)
+        self.assertFalse((target/'series').exists())
+        self.assertTrue(index['version'].startswith('data-'));self.assertNotIn('sha256',index)
         self.assertTrue((target/'index.html').is_file())
         allowed=self.folder/'metadata-public';publication.publish(self.db,allowed,policy(['start_utc','end_utc','height_m']),KEY)
-        db=sqlite3.connect(allowed/'public.sqlite3')
+        db=sqlite3.connect(next(allowed.glob('*.sqlite3')))
         try:
             records=[json.loads(r[0]) for r in db.execute('SELECT metadata_json FROM periods')]
             self.assertEqual(set(records[0]),{'start_utc','end_utc','height_m'})
@@ -238,7 +239,7 @@ class DatabaseTests(unittest.TestCase):
         for station,year in [('fehlt','2026'),('oeffentlich','2025')]:
             with self.assertRaises(HubError):load_project('synthetisch/hub',[station],[year],project,source=source)
         # Falsche Datei wird vor dem Schreiben von Stationstabellen abgewiesen.
-        (public/'public.sqlite3').write_bytes(b'SYNTHETISCH-beschaedigt')
+        (public/index['database_file']).write_bytes(b'SYNTHETISCH-beschaedigt')
         with self.assertRaises(HubError):load_project('synthetisch/hub',['oeffentlich'],[],self.folder/'corrupt-project',source=source)
 
     def test_failure_retains_previous_public_output_and_partial_requires_opt_in(self):
@@ -252,9 +253,9 @@ class DatabaseTests(unittest.TestCase):
         missing=policy();missing['stations'][0]['series'][0]['field']='nicht.vorhanden'
         with self.assertRaises(HubError):publication.publish(self.db,self.folder/'missing',missing,KEY,allow_partial=True)
         self.assertFalse((self.folder/'missing').exists())
-        old=(self.folder/'partial'/'public.sqlite3').read_bytes()
+        old=next((self.folder/'partial').glob('*.sqlite3')).read_bytes()
         with self.assertRaises(HubError):publication.publish(self.db,self.folder/'partial',policy(),KEY,allow_partial=True)
-        self.assertEqual(old,(self.folder/'partial'/'public.sqlite3').read_bytes())
+        self.assertEqual(old,next((self.folder/'partial').glob('*.sqlite3')).read_bytes())
 
     def test_corruption_and_path_traversal_leave_no_restored_directory(self):
         self.build()

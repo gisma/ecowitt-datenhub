@@ -55,7 +55,9 @@ async function getData(file,version){
 }
 async function init(){
   const $=id=>document.getElementById(id);
-  let index,rows=[],filtered=[],periods=[],generation=0,loaded=false;
+  let index,rows=[],filtered=[],periods=[],generation=0,loaded=false,databasePromise;
+  const cycleKeys={'5min':1,'30min':2,'4hour':3,'1day':4};
+  const database=()=>databasePromise ||= import('./vendor/sqlite-httpvfs.js').then(({createDbWorker})=>createDbWorker([{from:'inline',config:{serverMode:'full',requestChunkSize:4096,url:new URL(index.database_file,location.href).href}}],new URL('vendor/sqlite.worker.js',location.href).href,new URL('vendor/sql-wasm.wasm',location.href).href));
   const message=(text,error=false)=>{$('message').textContent=text;$('message').classList.toggle('error',error);};
   const station=()=>index.stations.find(s=>s.id===$('station').value);
   const series=()=>station()?.series.find(s=>s.id===$('series').value);
@@ -97,25 +99,43 @@ async function init(){
     $('rows').replaceChildren(...filtered.slice(-50).reverse().map(r=>{const tr=document.createElement('tr');for(const v of [displayTime(r.timestamp_utc),r.value,(r.unit||'—')+' · '+(r.unit_id||'—'),r.qc]){const td=document.createElement('td');td.textContent=v;tr.append(td);}return tr;}));
     $('csv').disabled=!filtered.length;renderChart();
   };
-  const loadSeries=async()=>{
-    const request=++generation,s=series();loaded=false;rows=[];filtered=[];periods=[];
-    $('csv').disabled=true;$('latest').textContent='—';$('latest-time').textContent='Wird geladen …';$('extent').textContent='—';$('count').textContent='—';$('range').textContent='—';$('rows').replaceChildren();$('chart').textContent='Messreihe wird geladen …';$('period-list').replaceChildren();$('periods').hidden=true;
-    if(!s){$('series-label').textContent='Keine Messreihe freigegeben';$('unit-label').textContent='—';return;}
-    $('station-label').textContent=station().name;$('series-label').textContent=s.label;$('unit-label').textContent=s.unit_label||'Einheit siehe Kennung';
-    options('cycle',s.cycles.map(c=>[c,cycleLabels[c]]));$('from').value='';$('until').value='';
-    message('Messreihe wird geladen …');
+  const loadRange=async()=>{
+    const request=++generation,s=series();loaded=false;$('csv').disabled=true;
+    if(!s)return;
+    const from=$('from').value,until=$('until').value;
+    if(!from||!until||from>until){message('Bitte einen gültigen Zeitraum wählen.',true);return;}
+    message('Messwerte für den gewählten Zeitraum werden abgefragt …');
     try{
-      if(!/^series\/[a-z0-9-]+--[a-z0-9-]+\.json$/.test(s.file))throw Error('Ungültiger Datenverweis.');
-      const data=await getData(s.file,index.version);
+      const worker=await database();
+      const start=Date.parse(from+'T00:00:00Z')/1000,end=Date.parse(until+'T00:00:00Z')/1000+86400;
+      const result=await worker.db.exec(`SELECT strftime('%Y-%m-%dT%H:%M:%SZ',m.time_utc,'unixepoch') AS timestamp_utc,
+        m.value,u.unit_id,u.unit,c.cycle,q.qc FROM measurements m JOIN units u USING(unit_key)
+        JOIN cycles c USING(cycle_key) JOIN quality q USING(qc_key)
+        WHERE m.series_key=? AND m.cycle_key=? AND m.time_utc>=? AND m.time_utc<? ORDER BY m.time_utc`,
+        [s.series_key,cycleKeys[$('cycle').value],start,end]);
       if(request!==generation)return;
-      if(data.station_id!==station().id || data.series_id!==s.id)throw Error('Messreihe gehört nicht zur Auswahl.');
-      rows=data.columns?data.observations.map(row=>Object.fromEntries(data.columns.map((key,i)=>[key,row[i]]))):data.observations;periods=data.periods;
-      const units=[...new Set(rows.map(unitKey))].sort();options('unit',units.map(u=>[u,(u.split('|')[1]||'Einheit unbekannt')+' · Kennung '+(u.split('|')[0]||'fehlt')]));$('unit-control').hidden=units.length<=1;
-      $('periods').hidden=!periods.length;
-      const labels={start_utc:'Gültig ab',end_utc:'Gültig bis (exklusiv)',model:'Sensormodell',height_m:'Messhöhe (m)',depth_m:'Messtiefe (m)',longitude:'Längengrad',latitude:'Breitengrad'};
-      for(const period of periods){const box=document.createElement('div'),dl=document.createElement('dl');box.className='period';for(const[k,v]of Object.entries(period)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=labels[k]||k;dd.textContent=v??'Offen';dl.append(dt,dd);}box.append(dl);$('period-list').append(box);}
-      loaded=true;render();
-    }catch(error){if(request===generation){$('chart').textContent='Messreihe nicht verfügbar.';message(error.message,true);}}
+      rows=result.length?result[0].values.map(row=>Object.fromEntries(result[0].columns.map((key,i)=>[key,row[i]]))):[];
+      const previous=$('unit').value,units=[...new Set(rows.map(unitKey))].sort();
+      options('unit',units.map(u=>[u,(u.split('|')[1]||'Einheit unbekannt')+' · Kennung '+(u.split('|')[0]||'fehlt')]));
+      if(units.includes(previous))$('unit').value=previous;
+      $('unit-control').hidden=units.length<=1;loaded=true;render();
+    }catch(error){if(request===generation){$('chart').textContent='Messreihe nicht verfügbar.';message('SQLite-Abfrage fehlgeschlagen: '+error.message,true);}}
+  };
+  const setPeriod=days=>{
+    const bounds=series()?.ranges[$('cycle').value];if(!bounds)return;
+    const end=new Date(bounds.until.slice(0,10)+'T00:00:00Z'),start=new Date(end);
+    start.setUTCDate(start.getUTCDate()-days+1);$('from').value=start.toISOString().slice(0,10);$('until').value=end.toISOString().slice(0,10);loadRange();
+  };
+  const loadSeries=()=>{
+    const s=series();generation++;loaded=false;rows=[];filtered=[];
+    $('rows').replaceChildren();$('chart').textContent='Zeitraum wird geladen …';$('csv').disabled=true;
+    if(!s)return;
+    $('station-label').textContent=station().name;$('series-label').textContent=s.label;
+    $('unit-label').textContent=s.unit_label||'Einheit siehe Messwert';options('cycle',s.cycles.map(c=>[c,cycleLabels[c]]));
+    periods=s.periods||[];$('periods').hidden=!periods.length;$('period-list').replaceChildren();
+    const labels={start_utc:'Gültig ab',end_utc:'Gültig bis (exklusiv)',model:'Sensormodell',height_m:'Messhöhe (m)',depth_m:'Messtiefe (m)',longitude:'Längengrad',latitude:'Breitengrad'};
+    for(const period of periods){const box=document.createElement('div'),dl=document.createElement('dl');box.className='period';for(const[k,v]of Object.entries(period)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=labels[k]||k;dd.textContent=v??'Offen';dl.append(dt,dd);}box.append(dl);$('period-list').append(box);}
+    setPeriod(1);
   };
   const loadStation=()=>{
     generation++;const s=station();options('series',s.series.map(r=>[r.id,r.label]));
@@ -129,15 +149,18 @@ async function init(){
     }));loadSeries();
   };
   const sqlite=()=>{
-    const a=document.createElement('a');a.href='public.sqlite3?v='+encodeURIComponent(index.version);
+    const a=document.createElement('a');a.href=index.database_file;
     a.download='ecowitt-'+index.version+'.sqlite3';document.body.append(a);a.click();a.remove();
     message('SQLite-Download gestartet.');
   };
   $('sqlite').addEventListener('click',sqlite);$('empty-sqlite').addEventListener('click',sqlite);
   $('csv').addEventListener('click',()=>{if(filtered.length)download(makeCsv(filtered,station().id,series().api_field||series().id,index.version),'text/csv;charset=utf-8',station().id+'-'+series().id+'.csv');});
   $('station').addEventListener('change',loadStation);$('series').addEventListener('change',loadSeries);
-  for(const id of ['from','until','cycle','unit'])$(id).addEventListener('change',render);
-  $('reset').addEventListener('click',()=>{$('from').value='';$('until').value='';render();});
+  for(const id of ['from','until','cycle'])$(id).addEventListener('change',loadRange);
+  $('unit').addEventListener('change',render);
+  $('day').addEventListener('click',()=>setPeriod(1));$('week').addEventListener('click',()=>setPeriod(7));$('month').addEventListener('click',()=>setPeriod(30));
+  $('reset').addEventListener('click',()=>setPeriod(1));
+  for(const [id,direction]of [['previous',-1],['next',1]])$(id).addEventListener('click',()=>{const left=new Date($('from').value+'T00:00:00Z'),right=new Date($('until').value+'T00:00:00Z'),days=Math.round((right-left)/86400000)+1;left.setUTCDate(left.getUTCDate()+direction*days);right.setUTCDate(right.getUTCDate()+direction*days);$('from').value=left.toISOString().slice(0,10);$('until').value=right.toISOString().slice(0,10);loadRange();});
   try{
     index=await getData('public-index.json');
     if(index.format!=='ecowitt-public-sqlite-v1'||!Array.isArray(index.stations)||typeof index.version!=='string')throw Error('Unbekannter Datenstand.');

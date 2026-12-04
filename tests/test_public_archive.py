@@ -29,13 +29,14 @@ class PublicArchiveTests(unittest.TestCase):
                 index = publication.publish(None, self.folder / 'public', policy(), source_connection=source)
         self.assertNotIn('sha256', index)
         entry = index['stations'][0]['series'][0]
-        payload = json.loads((self.folder / 'public' / entry['file']).read_bytes())
-        self.assertEqual(len(payload['observations']), 3)
-        self.assertIn('columns', payload)
-        self.assertEqual(payload['observations'][0][1], '0')
-        self.assertEqual(payload['observations'][0][3], 'SYNTHETISCH-°C')
-        db = sqlite3.connect(self.folder / 'public/public.sqlite3')
-        try: self.assertEqual(db.execute('SELECT count(*) FROM observations').fetchone()[0], 3)
+        self.assertIsInstance(entry['series_key'], int)
+        self.assertFalse((self.folder / 'public/series').exists())
+        db = sqlite3.connect(self.folder / 'public' / index['database_file'])
+        try:
+            self.assertEqual(db.execute('SELECT count(*) FROM observations').fetchone()[0], 3)
+            self.assertEqual(db.execute("SELECT value,unit FROM observations ORDER BY timestamp_utc LIMIT 1").fetchone(), ('0','SYNTHETISCH-°C'))
+            plan=db.execute('EXPLAIN QUERY PLAN SELECT value FROM measurements WHERE series_key=? AND cycle_key=? AND time_utc>=? AND time_utc<?',(entry['series_key'],1,0,9999999999)).fetchall()
+            self.assertIn('SEARCH measurements USING PRIMARY KEY', str(plan))
         finally: db.close()
 
     def test_direct_export_keeps_private_groups_and_raw_ad_out(self):

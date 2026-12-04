@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ecowitt-datenhub"
-version = "0.2.1"
+version = "0.3.0"
 description = "Stationsweise Archivierung von Wetterdaten aus der offiziellen Ecowitt-API"
 requires-python = ">=3.11"
 license = "MIT"
@@ -20,4 +20,4 @@ ecowitt-hub = "ecowitt_hub.__main__:main"
 include = ["ecowitt_hub*"]
 
 [tool.setuptools.package-data]
-ecowitt_hub = ["formular_schema.json", "formular.html", "dashboard/*.html", "dashboard/*.css", "dashboard/*.js"]
+ecowitt_hub = ["formular_schema.json", "formular.html", "dashboard/*.html", "dashboard/*.css", "dashboard/*.js", "dashboard/vendor/*"]

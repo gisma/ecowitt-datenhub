@@ -7,7 +7,7 @@ Für öffentliche Daten brauchst du keine Ecowitt-Schlüssel und keine Datenbank
 3. **Auswahl als CSV** lädt genau diese Auswahl. **SQLite herunterladen** lädt den gesamten öffentlichen Auszug mit allen freigegebenen Stationen.
 4. Datei außerhalb des Kurs-/Code-Repos ablegen. Die Datenversion für die Auswertung festhalten.
 
-Die öffentliche Datenbank heißt `public.sqlite3` und liegt zusätzlich mit `public-index.json` in einem versionierten `data-…`-Release des Code-Repos. Ein übliches SQLite-Werkzeug kann sie ohne Passphrase öffnen. Der Index nennt Datenstand und letzten Abruf. Nicht freigegebene Inhalte sind in dieser Datei nicht enthalten. Die vollständige verschlüsselte Betreiber-Datenbank ist ein anderes Produkt.
+Die öffentliche Datenbank heißt `public-<Datenstand>.sqlite3` und liegt zusätzlich mit `public-index.json` in einem versionierten `data-…`-Release des Code-Repos. Ein übliches SQLite-Werkzeug kann sie ohne Passphrase öffnen. Der Index nennt Datenstand und letzten Abruf. Nicht freigegebene Inhalte sind in dieser Datei nicht enthalten. Die vollständige verschlüsselte Betreiber-Datenbank ist ein anderes Produkt.
 
 Das Dashboard zeigt einen gespeicherten Stand. Ausfälle oder noch ausstehende Anfragen führen standardmäßig zu keiner neuen Veröffentlichung. Eine manuell freigegebene unvollständige Fassung ist als Teilstand erkennbar.
 

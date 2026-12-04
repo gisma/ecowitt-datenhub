@@ -21,18 +21,25 @@ PUBLIC_SCHEMA = """
 PRAGMA user_version=1;
 CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE stations(station_id TEXT PRIMARY KEY,name TEXT NOT NULL);
-CREATE TABLE series(station_id TEXT NOT NULL,series_id TEXT NOT NULL,api_field TEXT NOT NULL,label TEXT NOT NULL,
-    unit_label TEXT NOT NULL,PRIMARY KEY(station_id,series_id),
-    FOREIGN KEY(station_id) REFERENCES stations);
-CREATE TABLE observations(station_id TEXT NOT NULL,series_id TEXT NOT NULL,
-    timestamp_utc TEXT NOT NULL,value TEXT NOT NULL,unit_id TEXT NOT NULL,unit TEXT NOT NULL,
-    cycle TEXT NOT NULL,qc TEXT NOT NULL,
-    PRIMARY KEY(station_id,series_id,timestamp_utc,cycle),
-    FOREIGN KEY(station_id,series_id) REFERENCES series);
-CREATE INDEX series_time ON observations(station_id,series_id,cycle,timestamp_utc);
+CREATE TABLE series(series_key INTEGER PRIMARY KEY,station_id TEXT NOT NULL REFERENCES stations,
+    series_id TEXT NOT NULL,api_field TEXT NOT NULL,label TEXT NOT NULL,unit_label TEXT NOT NULL,
+    UNIQUE(station_id,series_id));
+CREATE TABLE units(unit_key INTEGER PRIMARY KEY,unit_id TEXT NOT NULL,unit TEXT NOT NULL);
+CREATE TABLE cycles(cycle_key INTEGER PRIMARY KEY,cycle TEXT NOT NULL UNIQUE);
+CREATE TABLE quality(qc_key INTEGER PRIMARY KEY,qc TEXT NOT NULL UNIQUE);
+CREATE TABLE measurements(
+    series_key INTEGER NOT NULL REFERENCES series,cycle_key INTEGER NOT NULL REFERENCES cycles,
+    time_utc INTEGER NOT NULL,value TEXT NOT NULL,unit_key INTEGER NOT NULL REFERENCES units,
+    qc_key INTEGER NOT NULL REFERENCES quality,
+    PRIMARY KEY(series_key,cycle_key,time_utc)) WITHOUT ROWID;
+CREATE VIEW observations AS
+SELECT s.station_id,s.series_id,strftime('%Y-%m-%dT%H:%M:%SZ',m.time_utc,'unixepoch') AS timestamp_utc,
+       m.value,u.unit_id,u.unit,c.cycle,q.qc
+FROM measurements m JOIN series s USING(series_key) JOIN units u USING(unit_key)
+JOIN cycles c USING(cycle_key) JOIN quality q USING(qc_key);
 CREATE TABLE periods(station_id TEXT NOT NULL,series_id TEXT NOT NULL,
     start_utc TEXT NOT NULL,end_utc TEXT,metadata_json TEXT NOT NULL,
-    FOREIGN KEY(station_id,series_id) REFERENCES series);
+    FOREIGN KEY(station_id,series_id) REFERENCES series(station_id,series_id));
 """
 
 
@@ -113,6 +120,7 @@ def publish(database, destination, policy, key=None, *, allow_partial=False, sou
             stage.mkdir()
             public = sqlite3.connect(stage / 'public.sqlite3')
             try:
+                public.execute('PRAGMA page_size=4096')
                 public.executescript(PUBLIC_SCHEMA)
                 public.execute('PRAGMA foreign_keys=ON')
                 created = now()
@@ -123,7 +131,9 @@ def publish(database, destination, policy, key=None, *, allow_partial=False, sou
                         'notice': 'received bedeutet empfangen, nicht fachlich validiert. Nur ausdrücklich freigegebene Inhalte.'}
                 public.executemany('INSERT INTO metadata VALUES(?,?)', [(k, encoded(v)) for k, v in meta.items()])
                 station_index = []
-                (stage / 'series').mkdir()
+                unit_keys, qc_keys = {}, {}
+                cycle_keys = {c: i + 1 for i, c in enumerate(('5min', '30min', '4hour', '1day'))}
+                public.executemany('INSERT INTO cycles VALUES(?,?)', [(v,k) for k,v in cycle_keys.items()])
                 for station in policy['stations']:
                     internal, alias = station['station_id'], station['public_id']
                     if not source.execute('SELECT 1 FROM stations WHERE station_id=?', (internal,)).fetchone():
@@ -144,8 +154,8 @@ def publish(database, destination, policy, key=None, *, allow_partial=False, sou
                                                     'label': label, 'unit_label': '', 'cycles': cycles, 'metadata': []})
                     for series in selected_series:
                         sid = series['public_id']
-                        public.execute('INSERT INTO series VALUES(?,?,?,?,?)', (alias, sid, series['field'], series['label'], series['unit_label']))
-                        rows = []
+                        series_key = public.execute('INSERT INTO series(station_id,series_id,api_field,label,unit_label) VALUES(?,?,?,?,?)', (alias, sid, series['field'], series['label'], series['unit_label'])).lastrowid
+                        count, ranges, latest = 0, {}, None
                         for cycle in series['cycles']:
                             # Ausschließlich parametrisierte Auswahl exakter API-Felder.
                             selected = source.execute(
@@ -153,12 +163,23 @@ def publish(database, destination, policy, key=None, *, allow_partial=False, sou
                                 'WHERE station_id=? AND field=? AND cycle=? ORDER BY timestamp_utc',
                                 (internal, series['field'], cycle))
                             def incoming():
+                                nonlocal count, latest
                                 for row in selected:
-                                    rows.append(tuple(row))
-                                    yield (alias, sid, *row)
-                            public.executemany('INSERT INTO observations VALUES(?,?,?,?,?,?,?,?)', incoming())
-                        if not rows:
-                            raise HubError('Freigegebene Messreihe enthält keine Werte in der gewählten Auflösung. API-Feld und Freigabe prüfen.')
+                                    stamp, value, unit_id, unit, current_cycle, qc = row
+                                    pair = (unit_id, unit)
+                                    if pair not in unit_keys:
+                                        unit_keys[pair] = public.execute('INSERT INTO units(unit_id,unit) VALUES(?,?)', pair).lastrowid
+                                    if qc not in qc_keys:
+                                        qc_keys[qc] = public.execute('INSERT INTO quality(qc) VALUES(?)', (qc,)).lastrowid
+                                    count += 1
+                                    bounds = ranges.setdefault(current_cycle, {'from': stamp, 'until': stamp, 'rows': 0})
+                                    bounds['until'] = stamp; bounds['rows'] += 1
+                                    if latest is None or stamp > latest['timestamp_utc']:
+                                        latest = dict(zip(('timestamp_utc','value','unit_id','unit','cycle','qc'), row))
+                                    yield (series_key, cycle_keys[current_cycle], stamp, value, unit_keys[pair], qc_keys[qc])
+                            public.executemany("INSERT INTO measurements VALUES(?,?,CAST(strftime('%s',?) AS INTEGER),?,?,?)", incoming())
+                        if not count:
+                            raise HubError('Freigegebene Messreihe enthält keine Werte in der gewählten Auflösung.')
                         periods = []
                         if series['metadata']:
                             for start, end, record in source.execute(
@@ -171,32 +192,23 @@ def publish(database, destination, policy, key=None, *, allow_partial=False, sou
                                 approved = {k: values[k] for k in series['metadata']}
                                 public.execute('INSERT INTO periods VALUES(?,?,?,?,?)', (alias, sid, start, end, encoded(approved)))
                                 periods.append(approved)
-                        filename = f'series/{alias}--{sid}.json'
-                        columns = ('timestamp_utc', 'value', 'unit_id', 'unit', 'cycle', 'qc')
-                        payload = {'station_id': alias, 'series_id': sid, 'columns': columns,
-                                   'observations': rows, 'periods': periods}
-                        raw = (encoded(payload) + '\n').encode()
-                        (stage / filename).write_bytes(raw)
-                        priority = {'5min': 4, '30min': 3, '4hour': 2, '1day': 1}
-                        latest_row = max(rows, key=lambda r: (r[0], priority[r[4]]), default=None)
-                        latest = dict(zip(columns, latest_row)) if latest_row else None
-                        series_index.append({'id': sid, 'api_field': series['field'], 'label': series['label'], 'unit_label': series['unit_label'],
-                                             'cycles': series['cycles'], 'rows': len(rows), 'file': filename,
-                                             'latest': latest})
+                        series_index.append({'id': sid, 'series_key': series_key, 'api_field': series['field'],
+                                             'label': series['label'], 'unit_label': series['unit_label'],
+                                             'cycles': series['cycles'], 'rows': count, 'ranges': ranges,
+                                             'latest': latest, 'periods': periods})
                     station_index.append({'id': alias, 'name': station['name'], 'series': series_index})
                 public.commit()
             finally:
                 public.close()
-            index = {**meta, 'format': 'ecowitt-public-sqlite-v1', 'database_file': 'public.sqlite3',
-                     'bytes': (stage / 'public.sqlite3').stat().st_size, 'version': version,
+            database_file = 'public-' + version + '.sqlite3'
+            (stage / 'public.sqlite3').rename(stage / database_file)
+            index = {**meta, 'format': 'ecowitt-public-sqlite-v1', 'database_file': database_file,
+                     'bytes': (stage / database_file).stat().st_size, 'version': version, 'page_size': 4096,
                      'stations': station_index}
             (stage / 'public-index.json').write_text(encoded(index) + '\n', encoding='utf-8')
-            # Die Browserdaten werden aus derselben Transaktion erzeugt, die SQLite-Datei
-            # bleibt der verbindliche Auszug für Download und externe Analyse.
+            # Eine Datenablage: SQLite. Der Index enthält nur Auswahl und Übersicht.
             template = Path(__file__).resolve().parent / 'dashboard'
-            for path in template.iterdir():
-                if path.is_file():
-                    shutil.copyfile(path, stage / path.name)
+            shutil.copytree(template, stage, dirs_exist_ok=True)
             if sum(p.stat().st_size for p in stage.rglob('*') if p.is_file()) >= MAX_SITE_BYTES:
                 raise HubError('Öffentliche Ausgabe überschreitet das Größenbudget für GitHub Pages. Freigabe verkleinern oder Ablage wechseln.')
             stage.replace(destination)

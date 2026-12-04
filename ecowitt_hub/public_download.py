@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from pathlib import Path
 import shutil
 import sqlite3
@@ -20,8 +21,8 @@ def load_public(source, release, assets, stations, years, root, selection, selec
     index = source.asset_json(assets['public-index.json'])
     try:
         if (index['schema_version'] != 1 or index['format'] != 'ecowitt-public-sqlite-v1'
-                or index['database_file'] != 'public.sqlite3' or not isinstance(index['version'], str) or not index['version']
-                or 'public.sqlite3' not in assets or not stations
+                or not re.fullmatch(r'public(?:-data-[0-9TZ]+)?\.sqlite3', index['database_file']) or not isinstance(index['version'], str) or not index['version']
+                or index['database_file'] not in assets or not stations
                 or not all(isinstance(s, str) and ID.fullmatch(s) for s in stations)):
             raise ValueError()
         if years and not all(isinstance(y, (str, int)) and len(str(y)) == 4 and str(y).isdigit() for y in years):
@@ -38,7 +39,7 @@ def load_public(source, release, assets, stations, years, root, selection, selec
             if target.is_file():
                 raw_database = target
             else:
-                source.asset_file(assets['public.sqlite3'], raw_database)
+                source.asset_file(assets[index['database_file']], raw_database)
             if raw_database.stat().st_size != index['bytes']:
                 raise HubError('SQLite-Download ist unvollständig.')
             db = sqlite3.connect(raw_database.as_uri() + '?mode=ro', uri=True)

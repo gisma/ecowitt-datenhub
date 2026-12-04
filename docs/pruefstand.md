@@ -1,5 +1,11 @@
 # Prüfstand · 04.12.2026
 
+## Dynamische SQLite-Abfragen
+
+Die öffentliche Oberfläche fragt eine kompakte SQLite-Datenbank per WebAssembly und HTTP-Range ab. Es gibt keine zusätzliche JSON-Kopie der Messhistorie. Numerische Verweise und eine nach Messreihe, Auflösung und Zeit sortierte Tabelle ohne zusätzlichen Rowid-/Zeitindex reduzieren die Dateigröße. Die bisherige Sicht `observations` bleibt für den Downloadclient erhalten.
+
+85 lokale Python-Tests bestehen. Der HTTP-Browsertest besteht mit je 13 Prüfungen auf Desktop und Mobil: Tag, Woche, Monat, CSV, SQLite-Download und Breite. Die ausdrücklich synthetische Prüfdatenbank enthält zusätzlich 100.000 ältere Messpunkte. Für die geprüften Abfragen wurden je 9 Range-Anfragen und 40.960 von 2.150.400 Datenbankbytes übertragen. Der gesamte Datenbestand wurde im Browser nicht heruntergeladen. Das ist noch kein produktiver Pages-Nachweis dieser neuen Version.
+
 ## Öffentlichen Ablauf verschlankt
 
 Der erste produktive Veröffentlichungslauf scheiterte beim Aufbau der zusätzlichen temporären Vollkopie mit „Verschlüsselte Datenbank besteht die Integritätsprüfung nicht“. Der öffentliche Vorlaufexport liest jetzt direkt die ausgewählten Stationstabellen. Er kopiert keine API-Originale in eine verschlüsselte Zwischendatenbank. Die eigentliche vollständige Sicherung und deren Prüfungen bleiben bestehen.

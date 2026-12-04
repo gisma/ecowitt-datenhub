@@ -89,7 +89,7 @@ jobs:
           set -euo pipefail
           hub_release_tag="data-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           python -c 'import json, os; from pathlib import Path; root=Path(os.environ["RUNNER_TEMP"]); index=json.loads((root / "public/public-index.json").read_text()); (root / "notes.md").write_text("Freigegebener SQLite-Auszug. Version: " + index["version"] + "\nAbrufstatus: " + index["collection_status"] + "\nInterne Originalantworten und nicht freigegebene Metadaten sind nicht enthalten.\n", encoding="utf-8")'
-          gh release create "$hub_release_tag" "$RUNNER_TEMP/public/public.sqlite3" "$RUNNER_TEMP/public/public-index.json" --draft --target "$GITHUB_SHA" --title "Freigegebene Wetterdaten $hub_release_tag" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "$hub_release_tag" "$RUNNER_TEMP/public/"*.sqlite3 "$RUNNER_TEMP/public/public-index.json" --draft --target "$GITHUB_SHA" --title "Freigegebene Wetterdaten $hub_release_tag" --notes-file "$RUNNER_TEMP/notes.md"
           gh release edit "$hub_release_tag" --draft=false --latest
       - uses: actions/configure-pages@v5
         if: steps.published.outputs.cache-hit != 'true'
