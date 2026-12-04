@@ -30,6 +30,12 @@ Die Tagestabellen sind abgeleitete Dateien. Sie enthalten eine Zeile pro Zeitpun
 
 Der Abruf fordert metrische Einheiten an: °C, hPa, m/s und mm. Die tatsächliche Einheitenkennung der Antwort bleibt erhalten und ist beim ersten Live-Abruf zu prüfen. Für eine fachliche Auswertung wird der benannte Kanal zusätzlich einer Messgröße, Einheit, Sensor-ID, Höhe/Tiefe und einem gültigen Standortzeitraum zugeordnet.
 
+## Arbeitsbestand und freigegebene Datenstände
+
+Der laufende Arbeitsbestand liegt getrennt vom Programmcode in einem eigenen GitHub-Datenrepository. Rohantworten, Herkunft, Tabellen und Abrufberichte werden dort nach jedem Lauf gesichert. Die Wiederaufnahme verwendet diesen Archivstand und benötigt nach der einmaligen Übernahme alter Releases keine veröffentlichten Datenpakete.
+
+Eine manuell gestartete Freigabe erstellt Stations-/Jahrespakete aus einem unveränderten Archivcommit. `hub-index.json` nennt in `source_archive` dessen Repository und Commit. Die gesicherte Stationskonfiguration wird mitverwendet; spätere Änderungen im Code-Repo verändern diese Herkunft nicht rückwirkend. Die Freigabe ruft keine neuen Ecowitt-Daten ab. [Betrieb und Umstellung](github.md).
+
 ## Änderungen und erneute Abrufe
 
 Erneute Antworten bleiben zusätzlich archiviert. Für dieselbe Kombination aus Zeitpunkt, Kanal und Auflösung zeigt die Tabelle den zuletzt empfangenen Wert. Der frühere Wert und seine Herkunft bleiben in den Originalantworten erhalten. Ein bereits heruntergeladener Release-Stand ändert sich dadurch nicht.

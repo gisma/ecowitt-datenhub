@@ -1,6 +1,6 @@
 # Messdaten herunterladen
 
-Du brauchst als Datennutzer keine Ecowitt-Schlüssel.
+Du brauchst als Datennutzer keine Ecowitt-Schlüssel. Die Betreuung veröffentlicht Datenstände ausdrücklich bei Bedarf; stündliche Abrufe erzeugen keine neuen Releases. Der Client lädt weiterhin aus dem Code-Repo des Hubs und benötigt keinen Zugang zu dessen separatem Arbeitsbestand.
 
 1. Öffne die **Releases** des Datenhub-Repos. Der konkrete Link wird nach dem Anlegen des GitHub-Repos im Kurs verlinkt.
 2. Wähle den mit der Betreuung vereinbarten Datenstand. Sein Name beginnt mit `data-` und enthält den Zeitpunkt der Bereitstellung.
@@ -11,7 +11,7 @@ Du brauchst als Datennutzer keine Ecowitt-Schlüssel.
 
 Für einen vollständigen Bestand über mehrere Jahre lädst du die entsprechenden Jahrespakete. Änderungen des Stationsorts, Messhöhen und Sensorkanäle entnimmst du der Felddokumentation. Die gemessenen Temperaturen müssen nicht von einer Website abgetippt werden.
 
-Bei einem privaten Datenrepo benötigst du GitHub-Leserechte. Diese sind von den Ecowitt-Schlüsseln unabhängig.
+Bei einem privaten Hub-Repo mit den veröffentlichten Datenreleases benötigst du GitHub-Leserechte. Diese sind von den Ecowitt-Schlüsseln unabhängig.
 
 ## Aus einem anderen Projekt gezielt laden
 

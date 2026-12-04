@@ -1,0 +1,66 @@
+name: Datenstand veröffentlichen
+on:
+  workflow_dispatch:
+    inputs:
+      teilstand:
+        description: "Teilstand mit Abruffehlern oder ausstehenden Anfragen ausdrücklich freigeben"
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: write
+# Gemeinsame Sperre mit dem Abruf; keine Veröffentlichung während einer Sicherung.
+concurrency:
+  group: ecowitt-datenarchiv
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HUB_ARCHIVE_REPOSITORY: ${{ vars.ECOWITT_ARCHIVE_REPOSITORY }}
+      HUB_ARCHIVE_BRANCH: ${{ vars.ECOWITT_ARCHIVE_BRANCH }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Lokale Tests
+        run: python -m unittest discover -s tests -v
+      - name: Gesicherten Arbeitsbestand laden
+        env:
+          GH_TOKEN: ${{ secrets.ECOWITT_ARCHIVE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo 'Secret ECOWITT_ARCHIVE_TOKEN fehlt.'; exit 1; }
+          gh auth setup-git --hostname github.com
+          python -m ecowitt_hub.archive_store holen --checkout "$RUNNER_TEMP/archive"
+      - name: Stationspakete aus einem festgehaltenen Archivcommit erstellen
+        env:
+          HUB_ALLOW_PARTIAL: ${{ inputs.teilstand }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          hub_args=(exportieren --checkout "$RUNNER_TEMP/archive" --paketordner "$RUNNER_TEMP/exports")
+          if [ "$HUB_ALLOW_PARTIAL" = true ]; then hub_args+=(--teilstand); fi
+          python -m ecowitt_hub.archive_store "${hub_args[@]}"
+      - name: Datenstand veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$RUNNER_TEMP/exports/abrufbericht.json"
+          hub_release_tag="data-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          hub_collection_status="$(python -c 'import json, os; from pathlib import Path; print(json.loads((Path(os.environ["RUNNER_TEMP"]) / "exports/hub-index.json").read_text())["collection_status"])')"
+          hub_release_title="Wetterdaten $hub_release_tag"
+          if [ "$hub_collection_status" != complete ]; then
+            hub_release_title="Wetterdaten $hub_release_tag (Teilstand)"
+          fi
+          python -c 'import json, os; from pathlib import Path; folder=Path(os.environ["RUNNER_TEMP"]); index=json.loads((folder / "exports/hub-index.json").read_text()); source=index["source_archive"]; (folder / "notes.md").write_text("Bewusst freigegebener Datenstand. ZIP je Station und Kalenderjahr; Originalantworten und abgeleitete UTC-Tabellen mit Prüfsummen. Kein fachlicher Validierungsnachweis.\n\nArbeitsbestand: " + source["repository"] + " @ " + source["commit"] + "\n", encoding="utf-8")'
+          gh release create "$hub_release_tag" "$RUNNER_TEMP/exports/"* --draft --target "$GITHUB_SHA" --title "$hub_release_title" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release edit "$hub_release_tag" --draft=false --latest

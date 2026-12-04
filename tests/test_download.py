@@ -8,7 +8,8 @@ from pathlib import Path
 from urllib.request import Request
 
 from ecowitt_hub.api import HubError, Response
-from ecowitt_hub.download import AssetRedirect, load_project, select_packages
+from ecowitt_hub.download import AssetRedirect, GitHubSource, load_project, select_packages
+from unittest.mock import patch
 from ecowitt_hub.storage import archive, package, timestamp
 
 
@@ -91,6 +92,16 @@ class DownloadTests(unittest.TestCase):
         self.assertIsNone(redirect.get_header('Authorization'))
         with self.assertRaises(HubError):
             AssetRedirect().redirect_request(request, None, 302, 'Found', {}, 'https://unrelated.example/file.zip')
+
+    def test_optional_initial_release_does_not_hide_access_errors(self):
+        source = GitHubSource('synthetisch/code')
+        with patch.object(source, 'json', return_value=[]):
+            self.assertIsNone(source.release('latest', allow_missing=True))
+            with self.assertRaises(HubError):
+                source.release('latest')
+        with patch.object(source, 'json', side_effect=HubError('Synthetischer Zugriffsfehler')):
+            with self.assertRaisesRegex(HubError, 'Zugriffsfehler'):
+                source.release('latest', allow_missing=True)
 
 
 if __name__ == '__main__':

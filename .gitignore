@@ -11,3 +11,4 @@ exports/
 .pytest_cache/
 build/
 dist/
+.Rproj.user

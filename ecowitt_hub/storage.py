@@ -202,12 +202,14 @@ def archive_groups(root, station, response):
     })
 
 
-def package(root, config, destination):
+def package(root, config, destination, *, source_archive=None):
     """Vollständige Stationsarchive je Kalenderjahr; kein Zugang und kein Quellrepo."""
     root, destination = Path(root), Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     index = {'schema_version': 1, 'created_utc': iso(now()), 'stations': [], 'packages': [],
              'collection_status': 'unknown'}
+    if source_archive is not None:
+        index['source_archive'] = source_archive
     reports = sorted((root / 'reports').glob('*.json'))
     if reports:
         report = json.loads(reports[-1].read_text(encoding='utf-8'))

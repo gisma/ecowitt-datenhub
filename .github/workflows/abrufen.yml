@@ -22,45 +22,41 @@ on:
   schedule:
     - cron: '17 * * * *'
 permissions:
-  contents: write
+  contents: read
 concurrency:
-  group: ecowitt-datenabruf
+  group: ecowitt-datenarchiv
   cancel-in-progress: false
 jobs:
   collect:
-    # Erst nach Einrichtung aktivieren. Manueller Start dient der ersten Prüfung.
     if: vars.ECOWITT_HUB_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+      HUB_ARCHIVE_REPOSITORY: ${{ vars.ECOWITT_ARCHIVE_REPOSITORY }}
+      HUB_ARCHIVE_BRANCH: ${{ vars.ECOWITT_ARCHIVE_BRANCH }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Lokale Tests
         run: python -m unittest discover -s tests -v
-      - name: Letzten veröffentlichten Datenstand laden
+      - name: Dauerhaften Arbeitsbestand laden
+        env:
+          GH_TOKEN: ${{ secrets.ECOWITT_ARCHIVE_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/previous" "$RUNNER_TEMP/ecowitt-data" "$RUNNER_TEMP/exports"
-          hub_page=1
-          hub_previous_tag=''
-          while :; do
-            gh api "repos/$GH_REPO/releases?per_page=100&page=$hub_page" > "$RUNNER_TEMP/releases.json"
-            hub_previous_tag="$(python -c 'import json, os; from pathlib import Path; releases=json.loads((Path(os.environ["RUNNER_TEMP"]) / "releases.json").read_text()); print(next((r["tag_name"] for r in releases if not r["draft"] and not r["prerelease"] and r["tag_name"].startswith("data-")), ""))')"
-            if [ -n "$hub_previous_tag" ]; then break; fi
-            hub_page_size="$(python -c 'import json, os; from pathlib import Path; print(len(json.loads((Path(os.environ["RUNNER_TEMP"]) / "releases.json").read_text())))')"
-            if [ "$hub_page_size" -lt 100 ]; then break; fi
-            hub_page=$((hub_page + 1))
-          done
-          if [ -n "$hub_previous_tag" ]; then
-            gh release download "$hub_previous_tag" --pattern '*.zip' --pattern hub-index.json --dir "$RUNNER_TEMP/previous"
-            python -m ecowitt_hub wiederherstellen --paketordner "$RUNNER_TEMP/previous" --data-root "$RUNNER_TEMP/ecowitt-data"
-          fi
+          test -n "$GH_TOKEN" || { echo 'Secret ECOWITT_ARCHIVE_TOKEN fehlt.'; exit 1; }
+          gh auth setup-git --hostname github.com
+          python -m ecowitt_hub.archive_store holen --checkout "$RUNNER_TEMP/archive"
+      - name: Vorhandene Datenreleases beim ersten Lauf übernehmen
+        id: archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m ecowitt_hub.archive_store initialisieren --checkout "$RUNNER_TEMP/archive"
       - name: Verfügbare Historie inkrementell ergänzen
         id: collect
         continue-on-error: true
@@ -75,40 +71,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          hub_args=(abrufen --max-requests 500 --data-root "$RUNNER_TEMP/ecowitt-data")
+          hub_args=(abrufen --max-requests 500 --data-root "$RUNNER_TEMP/archive/data")
           if [ -n "$HUB_STATION" ]; then hub_args+=(--station "$HUB_STATION"); fi
           if [ -n "$HUB_FROM" ]; then hub_args+=(--von "$HUB_FROM"); fi
           if [ -n "$HUB_UNTIL" ]; then hub_args+=(--bis "$HUB_UNTIL"); fi
           if [ -n "$HUB_CYCLE" ]; then hub_args+=(--cycle "$HUB_CYCLE"); fi
           python -m ecowitt_hub "${hub_args[@]}"
-      - name: Stationspakete mit Prüfsummen erstellen
-        run: python -m ecowitt_hub pakete --data-root "$RUNNER_TEMP/ecowitt-data" --paketordner "$RUNNER_TEMP/exports"
-      - name: Neuen Datenstand veröffentlichen
+      - name: Arbeitsbestand einschließlich Teilfortschritt dauerhaft sichern
+        if: always() && steps.archive.outcome == 'success' && steps.collect.outcome != 'skipped'
         env:
-          HUB_COLLECTION_OUTCOME: ${{ steps.collect.outcome }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f "$RUNNER_TEMP/exports/abrufbericht.json"
-          hub_release_tag="data-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          hub_collection_status="$(python -c 'import json, os; from pathlib import Path; print(json.loads((Path(os.environ["RUNNER_TEMP"]) / "exports/hub-index.json").read_text())["collection_status"])')"
-          hub_release_title="Wetterdaten $hub_release_tag"
-          if [ "$HUB_COLLECTION_OUTCOME" != success ] || [ "$hub_collection_status" != complete ]; then
-            hub_release_title="Wetterdaten $hub_release_tag (Teilstand)"
-          fi
-          printf '%s\n' 'Ecowitt-Stationsarchive. ZIP je Station und Kalenderjahr; Originalantworten und abgeleitete UTC-Tabellen mit Prüfsummen. abrufbericht.json nennt Fehler, noch ausstehende Abrufe und nicht mehr erreichbare Zeiträume. Teilstände werden im nächsten Lauf fortgesetzt. Kein fachlicher Validierungsnachweis.' > "$RUNNER_TEMP/notes.md"
-          gh release create "$hub_release_tag" "$RUNNER_TEMP/exports/"* --draft --target "$GITHUB_SHA" --title "$hub_release_title" --notes-file "$RUNNER_TEMP/notes.md"
-          gh release edit "$hub_release_tag" --draft=false --latest
-      - name: Abruffehler trotz gesichertem Teilstand melden
+          GH_TOKEN: ${{ secrets.ECOWITT_ARCHIVE_TOKEN }}
+        run: python -m ecowitt_hub.archive_store sichern --checkout "$RUNNER_TEMP/archive"
+      - name: Abruffehler melden
         if: steps.collect.outcome == 'failure'
         run: |
-          echo 'Der Abruf enthält Fehler. Ein veröffentlichter Teilstand wird beim nächsten Lauf fortgesetzt; abrufbericht.json prüfen.'
+          echo 'Der Abruf enthält Fehler. Abrufbericht im Datenrepository prüfen; gesicherter Fortschritt wird fortgesetzt.'
           exit 1
-      - name: Bei Fehlern bereits empfangene Originale sichern
+      - name: Bei Fehlern bereits empfangene Originale zusätzlich sichern
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: ecowitt-unvollstaendiger-abruf-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/ecowitt-data
+          path: ${{ runner.temp }}/archive/data
           if-no-files-found: ignore
           retention-days: 7

@@ -62,7 +62,7 @@ class GitHubSource:
         except (ValueError, UnicodeDecodeError):
             raise HubError('Release-Metadaten sind kein lesbares JSON.') from None
 
-    def release(self, tag):
+    def release(self, tag, *, allow_missing=False):
         if tag != 'latest':
             if not TAG.fullmatch(tag) or '..' in tag:
                 raise HubError('Für Messdaten einen veröffentlichten data-Release-Namen angeben.')
@@ -70,7 +70,8 @@ class GitHubSource:
         else:
             # Code-Releases überspringen; nur veröffentlichte Datenstände verwenden.
             result = None
-            for page in range(1, 11):
+            page = 1
+            while True:
                 values = self.json(self.base + f'?per_page=100&page={page}')
                 if not isinstance(values, list):
                     raise HubError('Unerwartete GitHub-Releaseliste.')
@@ -78,7 +79,10 @@ class GitHubSource:
                                and TAG.fullmatch(r.get('tag_name', ''))), None)
                 if result or len(values) < 100:
                     break
+                page += 1
             if result is None:
+                if allow_missing:
+                    return None
                 raise HubError('Noch kein veröffentlichtes Datenrelease gefunden.')
         if (not isinstance(result, dict) or result.get('draft') or result.get('prerelease')
                 or not TAG.fullmatch(result.get('tag_name', '')) or '..' in result['tag_name']):
