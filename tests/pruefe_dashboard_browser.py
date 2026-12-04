@@ -19,7 +19,7 @@ import io
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from test_database import fixture, STATION, KEY
+from test_database import fixture, STATION
 from ecowitt_hub.database import build
 from ecowitt_hub.publication import publish
 from ecowitt_hub.api import Response
@@ -69,11 +69,11 @@ def main():
         data['soil_ch1']['soilmoisture']['list'].update({str(int(early.timestamp())+i*300):str(i%100) for i in range(100000)})
         payload = {'code': 0, 'data': data}
         archive(work, STATION, Response(payload, json.dumps(payload).encode()), early, end, '5min', fetched=end)
-        build(work, root / 'full.sqlite3', {'schema_version': 1, 'stations': [STATION]}, KEY)
+        build(work, root / 'full.sqlite3', {'schema_version': 1, 'stations': [STATION]})
         public = root / 'public'
         index = publish(root / 'full.sqlite3', public, {'schema_version': 1, 'stations': [{
             'station_id': 'synthetisch', 'public_id': 'synthetisch',
-            'name': 'SYNTHETISCHE PRÜFDATEN · keine reale Station', 'series': 'outdoor_measurements'}]}, KEY)
+            'name': 'SYNTHETISCHE PRÜFDATEN · keine reale Station', 'series': 'outdoor_measurements'}]})
         page = public / 'index.html'
         harness = (Path(__file__).parent / 'dashboard_browser.js').read_text()
         page.write_text(page.read_text().replace('</body>', '<script>' + harness + '</script></body>'))

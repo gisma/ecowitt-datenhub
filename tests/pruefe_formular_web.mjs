@@ -11,7 +11,13 @@ const template=fs.readFileSync(root+'ecowitt_hub/formular.html','utf8');
 const script=template.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 const context={document:{getElementById:()=>({textContent:JSON.stringify(definition)})}};
 vm.createContext(context);
-vm.runInContext(script.split('let data=emptyData()')[0]+'\nglobalThis.api={validate,emptyData,parseTime};',context);
+vm.runInContext(script.split('let data=emptyData()')[0]+'\nglobalThis.api={validate,emptyData,parseTime,UI,loc};',context);
+assert.deepEqual(Object.keys(context.api.UI.de).sort(), Object.keys(context.api.UI.en).sort());
+for(const g of definition.groups){assert(g.label_en&&g.quantities_en,'missing EN group i18n: '+g.id);}
+for(const f of [...definition.hub_fields,...definition.deployment_fields,...definition.mapping_fields]){
+ assert(f.label_en&&f.section_en&&f.help_en,'missing EN field i18n: '+f.name);
+ if(f.type==='select')assert.deepEqual(Object.keys(f.options_en).sort(),Object.keys(f.options).sort(),'missing EN options: '+f.name);
+}
 const fixture=context.api.emptyData();
 const blank=fields=>Object.fromEntries(fields.map(f=>[f.name,'']));
 fixture.hubs.push({...blank(definition.hub_fields),hub_id:'SYNTHETISCH-HUB',name:'Synthetische Prüfinstallation',model:'SYNTHETISCH',firmware:'SYNTHETISCH',capacity_checked:'offen',longitude:'8',latitude:'50',location:'Synthetische Prüflage ohne realen Messort',installed_utc:'2026-01-01T00:00:00Z',notes:'Ausschließlich synthetische Prüfdaten.'});
@@ -44,6 +50,10 @@ try{
 const synthetic=${JSON.stringify(fixture).replaceAll('<','\\u003c')};
 check(document.querySelectorAll('[role=tab]').length===20,'20 Tabs');
 check(document.getElementById('dashboard-link').getAttribute('href')==='./dashboard/','Direkter Link zum Dashboard derselben Installation');
+document.getElementById('lang-en').click();
+check(document.documentElement.lang==='en'&&document.getElementById('download').textContent==='Download JSON'&&document.getElementById('dashboard-link').textContent==='Weather Dashboard','EN language toggle');
+document.getElementById('lang-de').click();
+check(document.documentElement.lang==='de'&&document.getElementById('download').textContent==='JSON herunterladen','DE language toggle');
 check(document.querySelectorAll('.intake-flow li').length===4,'Ablauf mit vier Schritten');
 check(form.elements.model.value===''&&document.querySelector('#device-cards a[href*="GW3000Manual.pdf"]'),'Hub-Handbuch vor Modellauswahl');
 check(schema.model_references.GW3000.image.includes('GW3000'),'Zugeordnetes Herstellerfoto');

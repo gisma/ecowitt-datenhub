@@ -39,58 +39,288 @@
  .intake-flow ol{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:490px){.intake-flow ol{grid-template-columns:1fr;gap:.45rem}}
+.lang-toggle{display:inline-flex;border:1px solid #9db8b7;border-radius:6px;overflow:hidden;background:rgba(255,255,255,.12)}
+.lang-toggle button{min-height:44px;padding:.45rem .75rem;border:0;border-radius:0;background:transparent;color:#e7f3ef;font-weight:700;font-size:.875rem}
+.lang-toggle button[aria-pressed=true]{background:white;color:#123d3b}
 </style></head>
-<body><header><div><small>Ecowitt-Datenhub · Feldaufnahme</small><h1>Eine Installation. Viele Messorte.</h1><p>Hub, Sensorbelegungen und Messgrößen gemeinsam dokumentieren.</p></div><div class="toolbar"><button id="download">JSON herunterladen</button><label class="file">JSON öffnen<input id="import" type="file" accept=".json,application/json" aria-label="Installationsdatei öffnen" aria-describedby="import-help"></label><button type="button" class="help-toggle" aria-expanded="false" aria-controls="import-help" aria-label="Hilfe zum JSON-Import">Hilfe</button><p class="help field-help" id="import-help" hidden>Wähle die JSON-Datei einer vollständigen Feldaufnahme. Die Datei wird in diesem Fenster geöffnet.</p></div></header>
-<noscript>Für das lokale Webformular JavaScript aktivieren.</noscript>
-<div class="layout"><nav aria-label="Formularbereiche"><h2>Installation und Kanäle</h2><div id="tabs" role="tablist" aria-orientation="vertical"></div></nav>
-<main><section class="intake-flow" aria-labelledby="flow-title"><h2 id="flow-title">So erfasst du eine Station</h2><ol>
-<li><strong>Station wählen</strong> oder einen vorhandenen Stand mit „JSON öffnen“ laden.</li>
-<li><strong>Hub erfassen</strong> und „Eintrag übernehmen“ wählen.</li>
-<li><strong>Sensoren erfassen</strong> und jeden Einsatz übernehmen. Messgrößen bei Bedarf im gleichnamigen Tab zuordnen.</li>
-<li><strong>Station sichern</strong> mit „JSON herunterladen“. Zugehörige Fotos separat aufbewahren.</li>
-</ol></section><div class="station-picker"><div class="field-heading"><label for="station-picker">Station für die Feldaufnahme</label><button type="button" class="help-toggle" aria-expanded="false" aria-controls="station-picker-help" aria-label="Hilfe zur Stationsauswahl">Hilfe</button></div><select id="station-picker" aria-describedby="station-picker-help"></select><p class="help field-help" id="station-picker-help" hidden>Wähle die Station aus der Datenhub-Konfiguration oder „Weitere Installation“. Für jede Station lädst du eine eigene JSON-Datei herunter. Beim Wechsel bleiben die übernommenen Einträge dieses Fensters erhalten.</p></div><div class="notice">Einträge bleiben bis zum JSON-Download nur in diesem Fenster. Aufnahmedaten außerhalb des Code-Repos speichern. Fotos separat im Projektordner ablegen.</div><div id="message" role="status" aria-live="polite"></div>
-<section id="panel" role="tabpanel" tabindex="0"><div class="heading"><div><h2 id="title"></h2><p id="description" class="hint"></p></div></div><div id="hub-first" class="hub-first" hidden><div>Du kannst die Modellunterlagen schon öffnen. Für die Erfassung eines Sensors lege zuerst die Hub-Installation an.</div><button id="go-hub" type="button">Hub-Installation öffnen</button></div><div class="grid"><section class="card"><p id="operation-note" class="operation-note" role="status" hidden></p><form id="entry-form"><div id="fields"></div><div class="actions"><button class="primary" id="save" type="submit">Eintrag übernehmen</button><button id="new" type="button">Neuer Eintrag</button><button id="rename" type="button" hidden>Umbenennen</button><button id="move" type="button" hidden>Versetzen</button><button id="replace" type="button" hidden>Austauschen</button><button id="remove" type="button" hidden>Entfernen</button></div></form></section><aside class="form-side"><section class="card device-catalog" id="device-catalog" aria-labelledby="catalog-title" hidden>
-<h3 id="catalog-title">Modelle und Unterlagen</h3><p class="hint">Vergleiche die Geräte anhand von Herstellerfoto und Unterlagen. „Übernehmen“ trägt das Modell ins Formular ein.</p>
-<div id="device-cards" class="device-cards" role="region" aria-label="Modellliste" tabindex="0"></div></section><section class="card"><h3 id="list-title">Erfasste Einträge</h3><p id="storage-state"></p><ul id="records"></ul><details><summary>Hinweise zur Aufnahme</summary><p>Die Installation ist die Wurzel. Jede Sensorbelegung verweist auf einen Hub, erhält aber eigene Koordinaten und einen eigenen Zeitraum.</p><p>Bei Kombisensoren dieselbe physische Sensor-ID in den betreffenden Gruppen verwenden. Die Kapazitäten zählen Datenkanäle je Gruppe, keine zusätzlichen Geräte.</p><p>Bei Versetzung den alten Einsatz beenden und einen neuen anlegen. Aufklebercode unverändert erfassen und den Aufkleber fotografieren. Die Zuordnung zu Funk-ID und Kanal am Empfänger prüfen und mit Beleg bestätigen. Ohne Nachweis bleibt sie offen.</p><p>Unter „Messgrößen und Cloud“ beliebig viele Messgrößen pro Einsatz erfassen. Cloud-Felder und Einheiten werden nicht geraten. Bestätigte Zuordnungen benötigen einen Nachweis.</p><p>Zeiten benötigen Sekunden und eine Zeitzone: JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz. Ein offenes Ende bedeutet laufender Einsatz.</p><p>JSON öffnen lädt einen vollständigen Stand. JSON herunterladen sichert den gesamten Stand. Ein Austausch mit QField erfolgt über die Projektwerkzeuge; die Mobilgeräteanleitung liegt unter docs/qfield.md im Repository.</p></details></section></aside></div></section>
+<body><header><div><small data-i18n="brand">Ecowitt-Datenhub · Feldaufnahme</small><h1 data-i18n="headline">Eine Installation. Viele Messorte.</h1><p data-i18n="subtitle">Hub, Sensorbelegungen und Messgrößen gemeinsam dokumentieren.</p></div><div class="toolbar"><div class="lang-toggle" role="group" aria-label="Language / Sprache"><button type="button" id="lang-de" data-lang="de" aria-pressed="true">DE</button><button type="button" id="lang-en" data-lang="en" aria-pressed="false">EN</button></div><button id="download" data-i18n="downloadBtn">JSON herunterladen</button><label class="file"><span data-i18n="importBtn">JSON öffnen</span><input id="import" type="file" accept=".json,application/json" aria-label="Installationsdatei öffnen" aria-describedby="import-help"></label><button type="button" class="help-toggle" aria-expanded="false" aria-controls="import-help" aria-label="Hilfe zum JSON-Import" data-i18n="helpBtn">Hilfe</button><p class="help field-help" id="import-help" hidden data-i18n="importHelp">Wähle die JSON-Datei einer vollständigen Feldaufnahme. Die Datei wird in diesem Fenster geöffnet.</p></div></header>
+<noscript>Für das lokale Webformular JavaScript aktivieren. / Enable JavaScript for the local web form.</noscript>
+<div class="layout"><nav aria-label="Formularbereiche"><h2 data-i18n="navTitle">Installation und Kanäle</h2><div id="tabs" role="tablist" aria-orientation="vertical"></div></nav>
+<main><section class="intake-flow" aria-labelledby="flow-title"><h2 id="flow-title" data-i18n="flowTitle">So erfasst du eine Station</h2><ol>
+<li data-i18n-html="step1"><strong>Station wählen</strong> oder einen vorhandenen Stand mit „JSON öffnen“ laden.</li>
+<li data-i18n-html="step2"><strong>Hub erfassen</strong> und „Eintrag übernehmen“ wählen.</li>
+<li data-i18n-html="step3"><strong>Sensoren erfassen</strong> und jeden Einsatz übernehmen. Messgrößen bei Bedarf im gleichnamigen Tab zuordnen.</li>
+<li data-i18n-html="step4"><strong>Station sichern</strong> mit „JSON herunterladen“. Zugehörige Fotos separat aufbewahren.</li>
+</ol></section><div class="station-picker"><div class="field-heading"><label for="station-picker" data-i18n="stationPickerLabel">Station für die Feldaufnahme</label><button type="button" class="help-toggle" aria-expanded="false" aria-controls="station-picker-help" aria-label="Hilfe zur Stationsauswahl" data-i18n="helpBtn">Hilfe</button></div><select id="station-picker" aria-describedby="station-picker-help"></select><p class="help field-help" id="station-picker-help" hidden data-i18n="stationPickerHelp">Wähle die Station aus der Datenhub-Konfiguration oder „Weitere Installation“. Für jede Station lädst du eine eigene JSON-Datei herunter. Beim Wechsel bleiben die übernommenen Einträge dieses Fensters erhalten.</p></div><div class="notice" data-i18n="notice">Einträge bleiben bis zum JSON-Download nur in diesem Fenster. Aufnahmedaten außerhalb des Code-Repos speichern. Fotos separat im Projektordner ablegen.</div><div id="message" role="status" aria-live="polite"></div>
+<section id="panel" role="tabpanel" tabindex="0"><div class="heading"><div><h2 id="title"></h2><p id="description" class="hint"></p></div></div><div id="hub-first" class="hub-first" hidden><div data-i18n="hubFirstText">Du kannst die Modellunterlagen schon öffnen. Für die Erfassung eines Sensors lege zuerst die Hub-Installation an.</div><button id="go-hub" type="button" data-i18n="hubFirstBtn">Hub-Installation öffnen</button></div><div class="grid"><section class="card"><p id="operation-note" class="operation-note" role="status" hidden></p><form id="entry-form"><div id="fields"></div><div class="actions"><button class="primary" id="save" type="submit">Eintrag übernehmen</button><button id="new" type="button" data-i18n="newBtn">Neuer Eintrag</button><button id="rename" type="button" hidden data-i18n="renameBtn">Umbenennen</button><button id="move" type="button" hidden data-i18n="moveBtn">Versetzen</button><button id="replace" type="button" hidden data-i18n="replaceBtn">Austauschen</button><button id="remove" type="button" hidden data-i18n="removeBtn">Entfernen</button></div></form></section><aside class="form-side"><section class="card device-catalog" id="device-catalog" aria-labelledby="catalog-title" hidden>
+<h3 id="catalog-title">Modelle und Unterlagen</h3><p class="hint" data-i18n="catalogHint">Vergleiche die Geräte anhand von Herstellerfoto und Unterlagen. „Übernehmen“ trägt das Modell ins Formular ein.</p>
+<div id="device-cards" class="device-cards" role="region" aria-label="Modellliste" tabindex="0"></div></section><section class="card"><h3 id="list-title">Erfasste Einträge</h3><p id="storage-state"></p><ul id="records"></ul><details><summary data-i18n="notesSummary">Hinweise zur Aufnahme</summary><p data-i18n="note1">Die Installation ist die Wurzel. Jede Sensorbelegung verweist auf einen Hub, erhält aber eigene Koordinaten und einen eigenen Zeitraum.</p><p data-i18n="note2">Bei Kombisensoren dieselbe physische Sensor-ID in den betreffenden Gruppen verwenden. Die Kapazitäten zählen Datenkanäle je Gruppe, keine zusätzlichen Geräte.</p><p data-i18n="note3">Bei Versetzung den alten Einsatz beenden und einen neuen anlegen. Aufklebercode unverändert erfassen und den Aufkleber fotografieren. Die Zuordnung zu Funk-ID und Kanal am Empfänger prüfen und mit Beleg bestätigen. Ohne Nachweis bleibt sie offen.</p><p data-i18n="note4">Unter „Messgrößen und Cloud“ beliebig viele Messgrößen pro Einsatz erfassen. Cloud-Felder und Einheiten werden nicht geraten. Bestätigte Zuordnungen benötigen einen Nachweis.</p><p data-i18n="note5">Zeiten benötigen Sekunden und eine Zeitzone: JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz. Ein offenes Ende bedeutet laufender Einsatz.</p><p data-i18n="note6">JSON öffnen lädt einen vollständigen Stand. JSON herunterladen sichert den gesamten Stand. Ein Austausch mit QField erfolgt über die Projektwerkzeuge; die Mobilgeräteanleitung liegt unter docs/qfield.md im Repository.</p></details></section></aside></div></section>
 <footer id="sources"></footer></main></div>
-<script id="form-schema" type="application/json">{"schema_version": 3, "title": "Ecowitt-Installation", "crs": "EPSG:4326", "capacity_reference": "Gemeinsames Formular für Ecowitt-Gateways. Der Gruppenkatalog zeigt die GW3000-Obergrenzen; für GW1000 ist Bodenfeuchte auf 8 begrenzt. Modell und Firmware entscheiden über tatsächlich unterstützte Sensoren.", "sources": [{"title": "Ecowitt GW3000 · Compatibility", "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000", "checked": "2026-12-04"}, {"title": "Ecowitt GW2000 · Compatibility", "url": "https://www.ecowitt.com/main/product/178?series_name=GW2000", "checked": "2026-12-04"}, {"title": "Ecowitt GW3000 · Bedienungsanleitung", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "checked": "2026-12-04"}, {"title": "Ecowitt WH51 · GW1000, acht Kanäle", "url": "https://oss.ecowitt.net/uploads/20250801/WH51%20Deutschsprachiges%20Handbuch.pdf", "checked": "2026-12-04"}, {"title": "Ecowitt WH52 · unterstützte Gateways und Kanäle", "url": "https://oss.ecowitt.net/uploads/20260130/WH52UserManual.pdf", "checked": "2026-12-04"}, {"title": "Fine Offset · WN1980-Handbuch und Zusatzsensoren", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf"}, {"title": "Ecowitt · Empfänger und Gateways", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}], "groups": [{"id": "outdoor", "label": "Außenklima", "capacity": 1, "models": "WS39, WN32/WN32EP, WN64, WS90, WS80, WS69/WN67", "quantities": "Außentemperatur, Außenfeuchte", "model_choices": ["WS39", "WN32", "WN32EP", "WN64", "WS90", "WS80", "WS69", "WN67"]}, {"id": "wind", "label": "Wind", "capacity": 1, "models": "WS85, WS90, WS80, WS68, WS69/WN67", "quantities": "Windgeschwindigkeit, Windrichtung, Böen", "model_choices": ["WS85", "WS90", "WS80", "WS68", "WS69", "WN67"]}, {"id": "pressure", "label": "Luftdruck", "capacity": 1, "models": "WN32P, WS90P, WS69P, integrierter Hubsensor", "quantities": "Absoluter/relativer Luftdruck", "model_choices": ["WN32P", "WS90P", "WS69P", "Integrierter Hubsensor"]}, {"id": "light", "label": "Licht und UV", "capacity": 1, "models": "WS90, WS80, WS68, WS69", "quantities": "Licht, UV", "model_choices": ["WS90", "WS80", "WS68", "WS69"]}, {"id": "rain", "label": "Regen · Kippwaage", "capacity": 1, "models": "WH40/WH40H, WN20, WS69/WN67", "quantities": "Niederschlag", "model_choices": ["WH40", "WH40H", "WN20", "WS69", "WN67"]}, {"id": "indoor", "label": "Innenklima", "capacity": 1, "models": "WN32P, integrierter Hubsensor", "quantities": "Innentemperatur, Innenfeuchte", "model_choices": ["WN32P", "Integrierter Hubsensor"]}, {"id": "piezo", "label": "Regen · Piezo", "capacity": 1, "models": "WS85, WS90", "quantities": "Piezo-Niederschlag", "model_choices": ["WS85", "WS90"]}, {"id": "lightning", "label": "Blitz", "capacity": 1, "models": "WH57", "quantities": "Blitzerkennung, Entfernung, Anzahl", "model_choices": ["WH57"]}, {"id": "globe", "label": "Globetemperatur", "capacity": 1, "models": "WN38", "quantities": "Schwarzkugeltemperatur", "model_choices": ["WN38"]}, {"id": "thermo_hygro", "label": "Temperatur und Feuchte", "capacity": 8, "models": "WN31/WN31EP, WN30, WN36 (gemeinsame Kanalgruppe)", "quantities": "Temperatur, je nach Modell Feuchte", "model_choices": ["WN31", "WN31EP", "WH31", "WN30", "WN36"]}, {"id": "temperature", "label": "Temperaturfühler", "capacity": 8, "models": "WN34L/WN34S/WN34D (gemeinsame Kanalgruppe)", "quantities": "Boden-/Wasser-/Sondentemperatur laut tatsächlichem Einsatz", "model_choices": ["WN34L", "WN34S", "WN34D"]}, {"id": "pm", "label": "Feinstaub", "capacity": 4, "models": "WH41/WH43 (gemeinsame Kanalgruppe)", "quantities": "PM2.5, Luftqualität", "model_choices": ["WH41", "WH43"]}, {"id": "air_quality", "label": "CO₂ und Luftqualität", "capacity": 1, "models": "WH45/WH46/WH46D (gemeinsame Kanalgruppe)", "quantities": "CO₂, Partikelgrößen je Modell, Temperatur, Feuchte", "model_choices": ["WH45", "WH46", "WH46D"]}, {"id": "soil", "label": "Boden", "capacity": 16, "models": "WH51/WH51L/WH52 (gemeinsame Kanalgruppe)", "quantities": "Bodenfeuchte; WH52 zusätzlich Temperatur und elektrische Leitfähigkeit", "model_choices": ["WH51", "WH51L", "WH52", "WN51"]}, {"id": "leaf", "label": "Blattnässe", "capacity": 8, "models": "WN35", "quantities": "Blattnässe", "model_choices": ["WN35"]}, {"id": "leak", "label": "Leckage", "capacity": 4, "models": "WH55", "quantities": "Wassererkennung", "model_choices": ["WH55"]}, {"id": "distance", "label": "Distanz", "capacity": 4, "models": "LDS01", "quantities": "Distanz; fachliche Bedeutung gesondert dokumentieren", "model_choices": ["LDS01"]}, {"id": "iot", "label": "IoT-Inventar", "capacity": 16, "models": "WFC01/WFC02/AC1100 (gemeinsame Gruppe)", "quantities": "Nur Geräteinventar; keine Steuerbefehle", "model_choices": ["WFC01", "WFC02", "AC1100"]}], "hub_fields": [{"name": "hub_id", "label": "Installations-ID", "type": "text", "required": true, "section": "Installation", "help": "Vergib eine dauerhafte Kennung für diese Installation. Behalte sie bei einer Umbenennung oder einem Gerätewechsel bei. Die Stations-ID des Datenhubs steht im eigenen Feld."}, {"name": "name", "label": "Installationsname", "type": "text", "required": true, "section": "Installation", "help": "Trage den lesbaren Namen für deine Feldaufnahme ein. Bei einer Umbenennung änderst du dieses Feld. Die Stations-ID im Datenhub bleibt der Bezug für den Import."}, {"name": "model", "label": "Hub-/Konsolenmodell", "type": "text", "required": true, "section": "Installation", "help": "Vergleiche das Typenschild der Konsole oder des Gateways mit der Liste. Für eine abweichende Bezeichnung wähle „Anderes Modell“ und trage die Beschriftung ein."}, {"name": "firmware", "label": "Firmwarestand", "type": "text", "required": true, "section": "Installation", "help": "Übernimm die Versionsnummer aus der Geräteinfo des Hubs, zum Beispiel im Format vX.Y.Z. Ist sie noch nicht bekannt, vermerke „unbekannt“."}, {"name": "capacity_checked", "label": "Modell-/Firmware-Kompatibilität", "type": "select", "required": true, "section": "Installation", "options": {"offen": "Noch zu prüfen", "bestaetigt": "Am tatsächlichen Modell bestätigt"}, "help": "Wähle „geprüft“ erst, wenn du Modell, Firmware und die tatsächlich unterstützten Kanäle dieser Installation abgeglichen hast."}, {"name": "hub_station_id", "label": "Stations-ID im Datenhub", "type": "text", "section": "Installation", "help": "Wähle die zugehörige konfigurierte Datenhub-Station. Bei einer weiteren bestätigten Station übernimm ihre exakte Stations-ID. Lass die Zuordnung offen, solange sie unklar ist."}, {"name": "longitude", "label": "Hub · Länge (°)", "type": "number", "min": -180, "max": 180, "required": true, "section": "Hubstandort", "help": "Längengrad des Hubs in WGS84-Dezimalgrad. Osten ist positiv, Westen negativ. Einen Punkt als Dezimaltrennzeichen verwenden."}, {"name": "latitude", "label": "Hub · Breite (°)", "type": "number", "min": -90, "max": 90, "required": true, "section": "Hubstandort", "help": "Breitengrad des Hubs in WGS84-Dezimalgrad. Norden ist positiv, Süden negativ. Verwende die Koordinaten des Hubs selbst."}, {"name": "location", "label": "Aufstellort des Hubs", "type": "text", "required": true, "section": "Hubstandort", "help": "Beschreibe, wo der Hub wiederzufinden ist, etwa Gebäude, Raum oder Montagepunkt."}, {"name": "installed_utc", "label": "Aufgestellt seit", "type": "timestamp", "required": true, "section": "Hubstandort", "help": "Datum und Uhrzeit der Aufstellung mit Sekunden und Zeitzone, zum Beispiel im Format JJJJ-MM-TTThh:mm:ss+01:00 für deutsche Winterzeit."}, {"name": "photo", "label": "Installationsfoto", "type": "photo", "section": "Dokumentation", "help": "Trage einen relativen Pfad im Projektordner ein, etwa fotos/hub-01.jpg. Lege das Bild separat unter diesem Pfad ab."}, {"name": "notes", "label": "Notizen zur Installation", "type": "multiline", "section": "Dokumentation", "help": "Ergänze Besonderheiten wie Stromversorgung, Empfang oder Zugang zum Standort. Halte die Feldaufnahme frei von Passwörtern und Schlüsseln."}], "deployment_fields": [{"name": "deployment_id", "label": "Belegungs-/Einsatz-ID", "type": "text", "required": true, "section": "Sensor und Kanal", "help": "Eindeutige Kennung dieses Einsatzes. Bei Versetzung oder Austausch erhält der Folgeeinsatz eine eigene Kennung."}, {"name": "hub_id", "label": "Zugehörige Installation", "type": "hub", "required": true, "section": "Sensor und Kanal", "help": "Wähle die Installation, deren Empfänger den Sensor erfasst. Lege zuerst den Hub im Tab „Hub-Installation“ an."}, {"name": "sensor_id", "label": "Physische Sensor-ID", "type": "text", "required": true, "section": "Sensor und Kanal", "help": "Wähle einen bereits erfassten physischen Sensor oder vergib eine neue Inventarkennung. Derselbe Sensor behält sie bei einer Versetzung und in allen Gruppen eines Kombigeräts."}, {"name": "model", "label": "Sensormodell", "type": "text", "required": true, "section": "Sensor und Kanal", "help": "Wähle das tatsächlich abgelesene Sensormodell. Bei einer abweichenden Beschriftung wähle „Anderes Modell“. Prüfe Kanal und Gerätekompatibilität am Hub."}, {"name": "channel", "label": "Kanal/Platz der Gruppe", "type": "integer", "min": 1, "required": true, "section": "Sensor und Kanal", "help": "Übernimm den am Empfänger überprüften Datenkanal dieser Gruppe. Eine Einzelgruppe hat den Platz 1."}, {"name": "sensor_code", "label": "Aufklebercode / Scan", "type": "scan", "section": "Sensor und Kanal", "help": "Übernimm den Inhalt des Geräteaufklebers unverändert. Ein Produktlink ist möglich. Trage die am Empfänger sichtbare Funkkennung separat ein und lass WLAN-Zugangscodes aus."}, {"name": "code_photo", "label": "Foto des Sensoraufklebers", "type": "photo", "section": "Sensor und Kanal", "help": "Relativer Pfad zum Foto, auf dem der Aufkleber lesbar ist, etwa fotos/aufkleber-01.jpg."}, {"name": "radio_id", "label": "Sensor-Funkkennung", "type": "text", "section": "Sensor und Kanal", "help": "Übernimm die Sensor-ID aus der Geräteübersicht des Empfängers. Diese ID belegt zusammen mit der Prüfung die Kanalzuordnung."}, {"name": "assignment_status", "label": "Gerät und Kanal zugeordnet", "type": "select", "required": true, "section": "Zuordnung prüfen", "options": {"offen": "Noch nicht eindeutig zugeordnet", "bestaetigt": "Gerät, Funk-ID und Kanal geprüft"}, "help": "Wähle „bestätigt“ erst, wenn die Funkkennung eindeutig am angegebenen Kanal geprüft wurde und Prüfmethode sowie Beleg erfasst sind."}, {"name": "assignment_method", "label": "So wurde die Zuordnung geprüft", "type": "select", "section": "Zuordnung prüfen", "options": {"aufkleber": "Funk-ID am Gerät stimmt mit Hub überein", "einzeltest": "Eindeutiger Test am einzelnen Sensor", "altbeleg": "Vorhandenes Zuordnungsprotokoll"}, "help": "Wähle die tatsächlich verwendete Prüfmethode. Bei einer offenen Zuordnung kannst du das Feld leer lassen."}, {"name": "assignment_note", "label": "Prüfnotiz / Beleg", "type": "multiline", "section": "Zuordnung prüfen", "help": "Beschreibe knapp den Prüfschritt, das Datum und das Ergebnis. Halte fest, wie du Gerät, Funkkennung und Kanal verbunden hast."}, {"name": "use_status", "label": "Datenquelle dieser Gruppe", "type": "select", "required": true, "section": "Sensor und Kanal", "options": {"aktiv": "Aktive Datenquelle", "empfangen": "Empfangen, andere Quelle hat Vorrang", "inaktiv": "Inventar / außer Betrieb"}, "help": "Wähle „Aktive Datenquelle“ für den Sensor, dessen Werte der Hub auf diesem Kanal verwendet. Für andere Geräte wähle den zutreffenden Inventar- oder Empfangsstatus."}, {"name": "longitude", "label": "Sensor · Länge (°)", "type": "number", "min": -180, "max": 180, "required": true, "section": "Eigener Messort", "help": "Längengrad am Messfühler in WGS84-Dezimalgrad. Osten ist positiv. Verwende die Position des Fühlers."}, {"name": "latitude", "label": "Sensor · Breite (°)", "type": "number", "min": -90, "max": 90, "required": true, "section": "Eigener Messort", "help": "Breitengrad am Messfühler in WGS84-Dezimalgrad. Norden ist positiv. Verwende die Position des Fühlers."}, {"name": "site_id", "label": "Messort-ID", "type": "text", "required": true, "section": "Eigener Messort", "help": "Vergib eine Kennung für den tatsächlichen Messort. Beim Austausch am gleichen Ort bleibt sie gleich. Bei einer Versetzung erhält der neue Messort eine eigene Kennung."}, {"name": "site_status", "label": "Aufstellstatus", "type": "select", "required": true, "section": "Eigener Messort", "options": {"provisorisch": "Provisorisch", "dauerhaft": "Dauerhaft"}, "help": "Wähle „Provisorisch“ für einen vorläufigen Messort oder „Dauerhaft“ für eine bestätigte dauerhafte Aufstellung. Der Status gehört zu diesem Einsatz."}, {"name": "position_method", "label": "Positionsbestimmung", "type": "text", "required": true, "section": "Eigener Messort", "help": "Beschreibe die Methode der Positionsbestimmung, etwa GNSS mit Tablet oder Kartendigitalisierung."}, {"name": "accuracy_m", "label": "Positionsunsicherheit (m)", "type": "number", "min": 0, "section": "Eigener Messort", "help": "Geschätzte horizontale Unsicherheit der Position in Metern. Lass das Feld leer, wenn sie nicht bekannt ist."}, {"name": "height_m", "label": "Höhe über Boden (m)", "type": "number", "min": 0, "section": "Einbau", "help": "Höhe des Fühlers über der lokalen Bodenoberfläche in Metern. Nutze bei eingegrabenen Fühlern das Feld für die Tiefe."}, {"name": "depth_m", "label": "Tiefe unter Boden (m)", "type": "number", "min": 0, "section": "Einbau", "help": "Positive Tiefe des Fühlers unter der lokalen Bodenoberfläche in Metern. Lass das Höhenfeld dann leer."}, {"name": "shield", "label": "Schutz / Gehäuse / Einbau", "type": "text", "section": "Einbau", "help": "Beschreibe Strahlungsschutz, Gehäuse oder Art des Einbaus, soweit sie für die Messung relevant sind."}, {"name": "orientation_deg", "label": "Ausrichtung (°)", "type": "number", "min": 0, "max": 359.999999, "section": "Einbau", "help": "Ausrichtung in Grad von geografisch Nord im Uhrzeigersinn, zum Beispiel 90 für Osten. Bei bedeutungsloser Ausrichtung leer lassen."}, {"name": "start_utc", "label": "Gültig ab", "type": "timestamp", "required": true, "section": "Einsatzzeit", "help": "Tatsächlicher Einsatzbeginn mit Sekunden und Zeitzone im Format JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz."}, {"name": "end_utc", "label": "Gültig bis (exklusiv)", "type": "timestamp", "section": "Einsatzzeit", "help": "Erster Zeitpunkt, zu dem dieser Einsatz nicht mehr galt. Datum und Uhrzeit mit Sekunden und Zeitzone angeben. Bei laufendem Einsatz leer lassen."}, {"name": "observer", "label": "Aufgenommen durch", "type": "text", "required": true, "section": "Dokumentation", "help": "Trage den Namen oder das vereinbarte Kürzel der aufnehmenden Person ein."}, {"name": "photo", "label": "Sensor-/Standortfoto", "type": "photo", "section": "Dokumentation", "help": "Relativer Pfad zum Foto vom Einbau und Messort, etwa fotos/messort-01.jpg. Lege die Bilddatei separat ab."}, {"name": "notes", "label": "Gelände, Vegetation und Besonderheiten", "type": "multiline", "section": "Dokumentation", "help": "Beschreibe Gelände, Vegetation, Abschattung, Änderungen oder andere Umstände, die für diese Messung wichtig sind."}], "mapping_fields": [{"name": "mapping_id", "label": "Messgrößen-ID", "type": "text", "required": true, "section": "Messgröße", "help": "Vergib eine eindeutige Kennung für diese Messgröße an diesem Einsatz."}, {"name": "deployment_id", "label": "Zugehöriger Einsatz", "type": "deployment", "required": true, "section": "Messgröße", "help": "Wähle den Sensor-Einsatz mit dem passenden Messort und der passenden Gültigkeitszeit. Bei einem Kombisensor kann ein Einsatz mehrere Messgrößen haben."}, {"name": "variable", "label": "Fachliche Messgröße", "type": "text", "required": true, "section": "Messgröße", "help": "Trage die fachliche Messgröße ein, beispielsweise Bodentemperatur oder volumetrische Bodenfeuchte."}, {"name": "unit", "label": "Tatsächliche Einheit", "type": "text", "required": true, "section": "Messgröße", "help": "Übernimm die dokumentierte Einheit des Werts, zum Beispiel °C, % oder hPa. Begründe abweichende Schreibweisen in den Hinweisen."}, {"name": "api_field", "label": "Vollständiges Cloud-Feld", "type": "text", "section": "Cloud-Zuordnung", "help": "Übernimm den vollständigen Feldnamen aus einem echten API-Nachweis einschließlich Gruppe und Unterfeld. Lass das Feld bei unklarer Zuordnung offen."}, {"name": "verification", "label": "Zuordnungsstand", "type": "select", "required": true, "section": "Cloud-Zuordnung", "options": {"offen": "Zuordnung offen", "bestaetigt": "Gerät, Kanal und Feld bestätigt"}, "help": "Wähle „bestätigt“, wenn du den Zusammenhang zwischen diesem Einsatz und dem vollständigen Cloud-Feld nachweisen kannst."}, {"name": "evidence", "label": "Nachweis der Zuordnung", "type": "text", "section": "Cloud-Zuordnung", "help": "Nenne das konkrete Prüfprotokoll oder den Nachweis, mit Datum und gegebenenfalls Dateiname. Für bestätigte Cloud-Zuordnungen ist der Nachweis erforderlich."}, {"name": "time_support", "label": "Zeitstempel bedeutet", "type": "select", "required": true, "section": "Zeitbezug", "options": {"unbekannt": "Noch ungeklärt", "instant": "Momentanwert", "interval_start": "Intervallanfang", "interval_center": "Intervallmitte", "interval_end": "Intervallende"}, "help": "Wähle, ob der Zeitstempel einen einzelnen Messzeitpunkt oder den Beginn, die Mitte oder das Ende eines Intervalls bezeichnet. Wähle bei fehlender Dokumentation „unbekannt“."}, {"name": "interval_seconds", "label": "Aufzeichnungsintervall (s)", "type": "integer", "min": 1, "max": 2147483647, "section": "Zeitbezug", "help": "Zeitabstand zwischen Aufzeichnungen in Sekunden, zum Beispiel 300 für fünf Minuten. Bei unbekanntem Intervall leer lassen."}, {"name": "notes", "label": "Hinweise zur Messgröße", "type": "multiline", "section": "Dokumentation", "help": "Ergänze Besonderheiten zur Messgröße, Einheit oder zeitlichen Aggregation."}], "model_limits": {"GW1000": {"soil": 8}}, "hub_models": ["GW1000", "GW1100", "GW1200", "GW2000", "GW3000", "WS6210", "WN1820", "WN1821", "WN1920", "WN1980", "WS3800", "WS3820", "WS3900", "WS3910", "HP2550", "HP2560", "HP3500"], "model_references": {"AC1100": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"}, "GW1000": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}, "GW1100": {"title": "GW1100-Handbuch", "url": "https://oss.ecowitt.net/uploads/20241112/GW1100%20Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/GW1100_591e38aa-a707-4d57-a950-cf2eeda16958.jpg?v=1770087315&width=200", "product": "https://shop.ecowitt.com/products/gw1100"}, "GW1200": {"title": "GW1200 · Anleitung und Datenblatt", "url": "https://www.ecowitt.com/shop/goodsDetail/299", "image": "https://shop.ecowitt.com/cdn/shop/files/GW1200-1.jpg?v=1716887960&width=200", "product": "https://shop.ecowitt.com/products/gw1200"}, "GW2000": {"title": "GW2000 · Herstellerunterlagen", "url": "https://www.ecowitt.com/main/product/178?series_name=GW2000", "image": "https://shop.ecowitt.com/cdn/shop/products/1.jpg?v=1651111157&width=200", "product": "https://shop.ecowitt.com/products/gw2000"}, "GW3000": {"title": "GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/GW3000-_-1600x1600_74fa14c1-67d5-4ba2-8acf-14b804f74bee.jpg?v=1751342041&width=200", "product": "https://shop.ecowitt.com/products/gw3000"}, "HP2550": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot", "image": "https://shop.ecowitt.com/cdn/shop/files/1-2_e5b08435-ae6c-4292-b231-d9cf69a6af6f.jpg?v=1757402595&width=200", "product": "https://shop.ecowitt.com/products/hp2550_c", "image_model": "HP2550_C"}, "HP2560": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot", "image": "https://shop.ecowitt.com/cdn/shop/products/2560_3b64ff6c-41ec-46c0-9ab3-c5c0143d7ba3.jpg?v=1658199007&width=200", "product": "https://shop.ecowitt.com/products/hp2560_c", "image_model": "HP2560_C"}, "HP3500": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}, "Integrierter Hubsensor": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"}, "LDS01": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/LDS01_5bdedaa9-cf71-420c-b525-4febe9327021.jpg?v=1796369615&width=200", "product": "https://shop.ecowitt.com/products/lds01"}, "WFC01": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WFC01_-_1600X1600_d2590245-df00-4b19-863d-9864dbf73f7f.jpg?v=1718101259&width=200", "product": "https://shop.ecowitt.com/products/wittflow-wfc01"}, "WFC02": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WFC02-1.jpg?v=1743067156&width=200", "product": "https://shop.ecowitt.com/products/wfc02"}, "WH31": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/files/WN31_d012178c-a55f-4e6d-9a2f-dd5b62eed82c.jpg?v=1755585812&width=200", "product": "https://shop.ecowitt.com/products/wn31", "image_model": "WN31 / WH31"}, "WH40": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11"}, "WH40H": {"title": "Ecowitt · Sensorkatalog mit Datenblättern", "url": "https://shop.ecowitt.com/collections/wifi-sensor/", "image": "https://shop.ecowitt.com/cdn/shop/files/1_7d5d8184-99ef-4e46-b05e-b3622bdf201c.jpg?v=1764918086&width=200", "product": "https://shop.ecowitt.com/products/wh40h"}, "WH41": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/files/WH41_1600x1600_Type-C.jpg?v=1761547520&width=200", "product": "https://shop.ecowitt.com/products/wh41"}, "WH43": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/products/png_e685778e-dc08-4249-bfb6-d60decd5b4a5.jpg?v=1639557085&width=200", "product": "https://shop.ecowitt.com/products/wh43"}, "WH45": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11"}, "WH46": {"title": "WH46 · Herstellerunterlagen", "url": "https://www.ecowitt.com/main/product/296?series_name=WH46"}, "WH46D": {"title": "WH46D-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260330/WH46DManual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WH46D-1600x1600-_1_7328edb7-44bb-46f6-89b7-eedb5ffe98ae.jpg?v=1726821260&width=200", "product": "https://shop.ecowitt.com/products/wh46d"}, "WH51": {"title": "WH51-Handbuch (Deutsch)", "url": "https://oss.ecowitt.net/uploads/20250801/WH51%20Deutschsprachiges%20Handbuch.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WH51_fe602e66-7048-4b09-b384-a2412c347c30.jpg?v=1718276807&width=200", "product": "https://shop.ecowitt.com/products/wh51"}, "WH51L": {"title": "WH51L-Handbuch", "url": "https://oss.ecowitt.net/uploads/20250228/WH51L.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WH51-1600x1600_1_35513292-bb56-42fb-bb8e-2b7f85269fff.jpg?v=1699859903&width=200", "product": "https://shop.ecowitt.com/products/wh51l"}, "WH52": {"title": "WH52-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260130/WH52UserManual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/1_fb1704be-f60b-447d-888e-5760184638da.jpg?v=1766742726&width=200", "product": "https://shop.ecowitt.com/products/wh52"}, "WH55": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/products/WH55.jpg?v=1665556277&width=200", "product": "https://shop.ecowitt.com/products/wh55"}, "WH57": {"title": "WH57 · Technische Daten von Fine Offset", "url": "https://www.foshk.com/other_sensors/wh57.html", "image": "https://shop.ecowitt.com/cdn/shop/files/WH57_1_1.jpg?v=1763117404&width=200", "product": "https://shop.ecowitt.com/products/wh57"}, "WN1820": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot", "image": "https://shop.ecowitt.com/cdn/shop/files/WN1820_C_1742806099.jpg?v=1744861225&width=200", "product": "https://shop.ecowitt.com/products/wn1820_c", "image_model": "WN1820_C"}, "WN1821": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}, "WN1920": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot", "image": "https://shop.ecowitt.com/cdn/shop/files/WN1920_C-4_9.jpg?v=1763117248&width=200", "product": "https://shop.ecowitt.com/products/wn1920", "image_model": "WN1920_C"}, "WN1980": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/products/8b7b09483cd83ef512c6f9f2eb95513b.jpg?v=1668509534&width=200", "product": "https://shop.ecowitt.com/products/wn1980_c", "image_model": "WN1980_C"}, "WN20": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/2_db86b0b6-a7ea-446d-a5ec-9e24bf8052ff.jpg?v=1757406431&width=200", "product": "https://shop.ecowitt.com/products/wn20"}, "WN30": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/products/png_5f30f3f1-8cb7-46c2-9ca4-d78b0770ae5a.jpg?v=1639557072&width=200", "product": "https://shop.ecowitt.com/products/wn30"}, "WN31": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WN31_d012178c-a55f-4e6d-9a2f-dd5b62eed82c.jpg?v=1755585812&width=200", "product": "https://shop.ecowitt.com/products/wn31"}, "WN31EP": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"}, "WN32": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WN32_1600x1600_44dc4a3a-8880-4710-8828-9f734c724923.jpg?v=1773886006&width=200", "product": "https://shop.ecowitt.com/products/wn32"}, "WN32EP": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_5392eef2-eae8-4431-ba2e-6a41af494a2e.jpg?v=1639557031&width=200", "product": "https://shop.ecowitt.com/products/wn32ep", "image_model": "WN32EP / WH32_EP"}, "WN32P": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WH32.jpg?v=1773886006&width=200", "product": "https://shop.ecowitt.com/products/wn32p"}, "WN34D": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/54470088-4009-465f-ac96-99b9ef5aaeeb.jpg?v=1744273980&width=200", "product": "https://shop.ecowitt.com/products/wn34d"}, "WN34L": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/files/WN34L-1600x1600_1.jpg?v=1752127697&width=200", "product": "https://shop.ecowitt.com/products/wn34l"}, "WN34S": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/files/WN34S-_1600x1600_6dac2736-f6c3-450b-a0e0-46859b2672bf.jpg?v=1752120115&width=200", "product": "https://shop.ecowitt.com/products/wn34s"}, "WN35": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_724b0f8b-8d7c-4ada-b238-7ba1cc7a050f.jpg?v=1639557046&width=200", "product": "https://shop.ecowitt.com/products/wn35"}, "WN36": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/files/1_55f07cfe-6dfd-46db-a95e-6127f5018bbb.jpg?v=1790069087&width=200", "product": "https://shop.ecowitt.com/products/wn36"}, "WN38": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/5_0221958b-49fb-4a98-81ea-77658097827d.jpg?v=1763629261&width=200", "product": "https://shop.ecowitt.com/products/wn38"}, "WN51": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11"}, "WN64": {"title": "Ecowitt · Sensorkatalog mit Datenblättern", "url": "https://shop.ecowitt.com/collections/wifi-sensor/", "image": "https://shop.ecowitt.com/cdn/shop/files/Main_91c17b73-7c81-40a8-b5d3-d6dfd2d332a5.jpg?v=1795405244&width=200", "product": "https://shop.ecowitt.com/products/wn64"}, "WN67": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"}, "WS3800": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}, "WS3820": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}, "WS39": {"title": "Ecowitt · Kompatibilitätsübersicht für diese Sensorvarianten", "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000"}, "WS3900": {"title": "WS3900 · Anleitung und Datenblatt", "url": "https://shop.ecowitt.com/products/ws3900_c", "image": "https://shop.ecowitt.com/cdn/shop/files/WS3900_1600x1600_0b4094c7-d41d-48f5-bdf7-3ca3d0667137.jpg?v=1715827246&width=200", "product": "https://shop.ecowitt.com/products/ws3900_c", "image_model": "WS3900_C"}, "WS3910": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot", "image": "https://shop.ecowitt.com/cdn/shop/files/WS3910-CO_1600X1600_9271f4af-d423-4c07-9aa9-8d6c9260c985.jpg?v=1715827165&width=200", "product": "https://shop.ecowitt.com/products/ws3910_c", "image_model": "WS3910_C"}, "WS6210": {"title": "WS6210-Handbuch", "url": "https://oss.ecowitt.net/uploads/20250725/WS6210-User%20Manual.pdf"}, "WS68": {"title": "Ecowitt · Sensorkatalog mit Datenblättern", "url": "https://shop.ecowitt.com/collections/wifi-sensor/", "image": "https://shop.ecowitt.com/cdn/shop/products/8152.jpg?v=1749718803&width=200", "product": "https://shop.ecowitt.com/products/ws68"}, "WS69": {"title": "WS69-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260224/WS69Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_66a258dd-a402-4451-952e-346d01fe6c24.jpg?v=1639557021&width=200", "product": "https://shop.ecowitt.com/products/ws69"}, "WS69P": {"title": "Ecowitt · Kompatibilitätsübersicht für diese Sensorvarianten", "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000"}, "WS80": {"title": "Ecowitt · Sensorkatalog mit Datenblättern", "url": "https://shop.ecowitt.com/collections/wifi-sensor/", "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_c5785e25-f48f-43fd-8b03-2f2feea438a2.jpg?v=1764918086&width=200", "product": "https://shop.ecowitt.com/products/ws80"}, "WS85": {"title": "Ecowitt · Sensorkatalog mit Datenblättern", "url": "https://shop.ecowitt.com/collections/wifi-sensor/", "image": "https://shop.ecowitt.com/cdn/shop/files/WS85_main.jpg?v=1752824352&width=200", "product": "https://shop.ecowitt.com/products/ws85"}, "WS90": {"title": "WS90-Handbuch", "url": "https://oss.ecowitt.net/uploads/20251226/WS90%20Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WN90LP.jpg?v=1753414543&width=200", "product": "https://shop.ecowitt.com/products/ws90"}, "WS90P": {"title": "Ecowitt · Kompatibilitätsübersicht für diese Sensorvarianten", "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000"}}, "stations": []}</script>
+<script id="form-schema" type="application/json">{"schema_version": 3, "title": "Ecowitt-Installation", "crs": "EPSG:4326", "capacity_reference": "Gemeinsames Formular für Ecowitt-Gateways. Der Gruppenkatalog zeigt die GW3000-Obergrenzen; für GW1000 ist Bodenfeuchte auf 8 begrenzt. Modell und Firmware entscheiden über tatsächlich unterstützte Sensoren.", "sources": [{"title": "Ecowitt GW3000 · Compatibility", "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000", "checked": "2026-12-04"}, {"title": "Ecowitt GW2000 · Compatibility", "url": "https://www.ecowitt.com/main/product/178?series_name=GW2000", "checked": "2026-12-04"}, {"title": "Ecowitt GW3000 · Bedienungsanleitung", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "checked": "2026-12-04"}, {"title": "Ecowitt WH51 · GW1000, acht Kanäle", "url": "https://oss.ecowitt.net/uploads/20250801/WH51%20Deutschsprachiges%20Handbuch.pdf", "checked": "2026-12-04"}, {"title": "Ecowitt WH52 · unterstützte Gateways und Kanäle", "url": "https://oss.ecowitt.net/uploads/20260130/WH52UserManual.pdf", "checked": "2026-12-04"}, {"title": "Fine Offset · WN1980-Handbuch und Zusatzsensoren", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf"}, {"title": "Ecowitt · Empfänger und Gateways", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}], "groups": [{"id": "outdoor", "label": "Außenklima", "capacity": 1, "models": "WS39, WN32/WN32EP, WN64, WS90, WS80, WS69/WN67", "quantities": "Außentemperatur, Außenfeuchte", "model_choices": ["WS39", "WN32", "WN32EP", "WN64", "WS90", "WS80", "WS69", "WN67"], "label_en": "Outdoor Climate", "quantities_en": "Outdoor temperature, outdoor humidity"}, {"id": "wind", "label": "Wind", "capacity": 1, "models": "WS85, WS90, WS80, WS68, WS69/WN67", "quantities": "Windgeschwindigkeit, Windrichtung, Böen", "model_choices": ["WS85", "WS90", "WS80", "WS68", "WS69", "WN67"], "label_en": "Wind", "quantities_en": "Wind speed, wind direction, gusts"}, {"id": "pressure", "label": "Luftdruck", "capacity": 1, "models": "WN32P, WS90P, WS69P, integrierter Hubsensor", "quantities": "Absoluter/relativer Luftdruck", "model_choices": ["WN32P", "WS90P", "WS69P", "Integrierter Hubsensor"], "label_en": "Barometric Pressure", "quantities_en": "Absolute / relative barometric pressure"}, {"id": "light", "label": "Licht und UV", "capacity": 1, "models": "WS90, WS80, WS68, WS69", "quantities": "Licht, UV", "model_choices": ["WS90", "WS80", "WS68", "WS69"], "label_en": "Light and UV", "quantities_en": "Solar irradiance, UV index"}, {"id": "rain", "label": "Regen · Kippwaage", "capacity": 1, "models": "WH40/WH40H, WN20, WS69/WN67", "quantities": "Niederschlag", "model_choices": ["WH40", "WH40H", "WN20", "WS69", "WN67"], "label_en": "Rain · Tipping Bucket", "quantities_en": "Precipitation"}, {"id": "indoor", "label": "Innenklima", "capacity": 1, "models": "WN32P, integrierter Hubsensor", "quantities": "Innentemperatur, Innenfeuchte", "model_choices": ["WN32P", "Integrierter Hubsensor"], "label_en": "Indoor Climate", "quantities_en": "Indoor temperature, indoor humidity"}, {"id": "piezo", "label": "Regen · Piezo", "capacity": 1, "models": "WS85, WS90", "quantities": "Piezo-Niederschlag", "model_choices": ["WS85", "WS90"], "label_en": "Rain · Piezo", "quantities_en": "Piezo precipitation"}, {"id": "lightning", "label": "Blitz", "capacity": 1, "models": "WH57", "quantities": "Blitzerkennung, Entfernung, Anzahl", "model_choices": ["WH57"], "label_en": "Lightning", "quantities_en": "Lightning detection, distance, count"}, {"id": "globe", "label": "Globetemperatur", "capacity": 1, "models": "WN38", "quantities": "Schwarzkugeltemperatur", "model_choices": ["WN38"], "label_en": "Globe Temperature", "quantities_en": "Black-globe temperature"}, {"id": "thermo_hygro", "label": "Temperatur und Feuchte", "capacity": 8, "models": "WN31/WN31EP, WN30, WN36 (gemeinsame Kanalgruppe)", "quantities": "Temperatur, je nach Modell Feuchte", "model_choices": ["WN31", "WN31EP", "WH31", "WN30", "WN36"], "label_en": "Temperature & Humidity", "quantities_en": "Temperature, humidity depending on model"}, {"id": "temperature", "label": "Temperaturfühler", "capacity": 8, "models": "WN34L/WN34S/WN34D (gemeinsame Kanalgruppe)", "quantities": "Boden-/Wasser-/Sondentemperatur laut tatsächlichem Einsatz", "model_choices": ["WN34L", "WN34S", "WN34D"], "label_en": "Temperature Probes", "quantities_en": "Soil / water / probe temperature per deployment"}, {"id": "pm", "label": "Feinstaub", "capacity": 4, "models": "WH41/WH43 (gemeinsame Kanalgruppe)", "quantities": "PM2.5, Luftqualität", "model_choices": ["WH41", "WH43"], "label_en": "Particulate Matter", "quantities_en": "PM2.5, air quality"}, {"id": "air_quality", "label": "CO₂ und Luftqualität", "capacity": 1, "models": "WH45/WH46/WH46D (gemeinsame Kanalgruppe)", "quantities": "CO₂, Partikelgrößen je Modell, Temperatur, Feuchte", "model_choices": ["WH45", "WH46", "WH46D"], "label_en": "CO₂ & Air Quality", "quantities_en": "CO₂, particle fractions per model, temperature, humidity"}, {"id": "soil", "label": "Boden", "capacity": 16, "models": "WH51/WH51L/WH52 (gemeinsame Kanalgruppe)", "quantities": "Bodenfeuchte; WH52 zusätzlich Temperatur und elektrische Leitfähigkeit", "model_choices": ["WH51", "WH51L", "WH52", "WN51"], "label_en": "Soil", "quantities_en": "Soil moisture; WH52 also temperature and electrical conductivity"}, {"id": "leaf", "label": "Blattnässe", "capacity": 8, "models": "WN35", "quantities": "Blattnässe", "model_choices": ["WN35"], "label_en": "Leaf Wetness", "quantities_en": "Leaf wetness"}, {"id": "leak", "label": "Leckage", "capacity": 4, "models": "WH55", "quantities": "Wassererkennung", "model_choices": ["WH55"], "label_en": "Leak Detection", "quantities_en": "Water leak detection"}, {"id": "distance", "label": "Distanz", "capacity": 4, "models": "LDS01", "quantities": "Distanz; fachliche Bedeutung gesondert dokumentieren", "model_choices": ["LDS01"], "label_en": "Distance", "quantities_en": "Distance; document domain meaning separately"}, {"id": "iot", "label": "IoT-Inventar", "capacity": 16, "models": "WFC01/WFC02/AC1100 (gemeinsame Gruppe)", "quantities": "Nur Geräteinventar; keine Steuerbefehle", "model_choices": ["WFC01", "WFC02", "AC1100"], "label_en": "IoT Inventory", "quantities_en": "Device inventory only; no control commands"}], "hub_fields": [{"name": "hub_id", "label": "Installations-ID", "type": "text", "required": true, "section": "Installation", "help": "Vergib eine dauerhafte Kennung für diese Installation. Behalte sie bei einer Umbenennung oder einem Gerätewechsel bei. Die Stations-ID des Datenhubs steht im eigenen Feld.", "label_en": "Installation ID", "section_en": "Installation", "help_en": "Assign a permanent identifier for this installation. Keep it unchanged when renaming or replacing hardware. The data hub station ID goes in its own field."}, {"name": "name", "label": "Installationsname", "type": "text", "required": true, "section": "Installation", "help": "Trage den lesbaren Namen für deine Feldaufnahme ein. Bei einer Umbenennung änderst du dieses Feld. Die Stations-ID im Datenhub bleibt der Bezug für den Import.", "label_en": "Installation Name", "section_en": "Installation", "help_en": "Enter the human-readable name for this field record. Update this field when renaming; the data hub station ID remains the import key."}, {"name": "model", "label": "Hub-/Konsolenmodell", "type": "text", "required": true, "section": "Installation", "help": "Vergleiche das Typenschild der Konsole oder des Gateways mit der Liste. Für eine abweichende Bezeichnung wähle „Anderes Modell“ und trage die Beschriftung ein.", "label_en": "Hub / Console Model", "section_en": "Installation", "help_en": "Match the gateway or console label against the list. Choose \"Other model\" to enter an unlisted model."}, {"name": "firmware", "label": "Firmwarestand", "type": "text", "required": true, "section": "Installation", "help": "Übernimm die Versionsnummer aus der Geräteinfo des Hubs, zum Beispiel im Format vX.Y.Z. Ist sie noch nicht bekannt, vermerke „unbekannt“.", "label_en": "Firmware Version", "section_en": "Installation", "help_en": "Copy the version from the hub device info (e.g. vX.Y.Z). Enter \"unknown\" if not yet checked."}, {"name": "capacity_checked", "label": "Modell-/Firmware-Kompatibilität", "type": "select", "required": true, "section": "Installation", "options": {"offen": "Noch zu prüfen", "bestaetigt": "Am tatsächlichen Modell bestätigt"}, "help": "Wähle „geprüft“ erst, wenn du Modell, Firmware und die tatsächlich unterstützten Kanäle dieser Installation abgeglichen hast.", "label_en": "Model / Firmware Compatibility", "section_en": "Installation", "help_en": "Select \"Confirmed\" only after verifying the actual model, firmware, and supported channels.", "options_en": {"offen": "Still to verify", "bestaetigt": "Confirmed on actual device"}}, {"name": "hub_station_id", "label": "Stations-ID im Datenhub", "type": "text", "section": "Installation", "help": "Wähle die zugehörige konfigurierte Datenhub-Station. Bei einer weiteren bestätigten Station übernimm ihre exakte Stations-ID. Lass die Zuordnung offen, solange sie unklar ist.", "label_en": "Data Hub Station ID", "section_en": "Installation", "help_en": "Select the matching configured data hub station, or enter an exact confirmed station ID. Leave blank while unclear."}, {"name": "longitude", "label": "Hub · Länge (°)", "type": "number", "min": -180, "max": 180, "required": true, "section": "Hubstandort", "help": "Längengrad des Hubs in WGS84-Dezimalgrad. Osten ist positiv, Westen negativ. Einen Punkt als Dezimaltrennzeichen verwenden.", "label_en": "Hub · Longitude (°)", "section_en": "Hub Location", "help_en": "Hub longitude in WGS84 decimal degrees (East positive, West negative). Use a dot as decimal separator."}, {"name": "latitude", "label": "Hub · Breite (°)", "type": "number", "min": -90, "max": 90, "required": true, "section": "Hubstandort", "help": "Breitengrad des Hubs in WGS84-Dezimalgrad. Norden ist positiv, Süden negativ. Verwende die Koordinaten des Hubs selbst.", "label_en": "Hub · Latitude (°)", "section_en": "Hub Location", "help_en": "Hub latitude in WGS84 decimal degrees (North positive, South negative). Use the hub location itself."}, {"name": "location", "label": "Aufstellort des Hubs", "type": "text", "required": true, "section": "Hubstandort", "help": "Beschreibe, wo der Hub wiederzufinden ist, etwa Gebäude, Raum oder Montagepunkt.", "label_en": "Hub Placement Description", "section_en": "Hub Location", "help_en": "Describe where to find the hub (building, room, or mounting point)."}, {"name": "installed_utc", "label": "Aufgestellt seit", "type": "timestamp", "required": true, "section": "Hubstandort", "help": "Datum und Uhrzeit der Aufstellung mit Sekunden und Zeitzone, zum Beispiel im Format JJJJ-MM-TTThh:mm:ss+01:00 für deutsche Winterzeit.", "label_en": "Installed Since", "section_en": "Hub Location", "help_en": "Installation date and time with seconds and timezone, e.g. YYYY-MM-DDThh:mm:ss+01:00 or Z."}, {"name": "photo", "label": "Installationsfoto", "type": "photo", "section": "Dokumentation", "help": "Trage einen relativen Pfad im Projektordner ein, etwa fotos/hub-01.jpg. Lege das Bild separat unter diesem Pfad ab.", "label_en": "Installation Photo", "section_en": "Documentation", "help_en": "Relative path inside the project folder, e.g. fotos/hub-01.jpg. Store the image file separately at that path."}, {"name": "notes", "label": "Notizen zur Installation", "type": "multiline", "section": "Dokumentation", "help": "Ergänze Besonderheiten wie Stromversorgung, Empfang oder Zugang zum Standort. Halte die Feldaufnahme frei von Passwörtern und Schlüsseln.", "label_en": "Installation Notes", "section_en": "Documentation", "help_en": "Record power supply, reception, or site access notes. Never enter passwords or API keys."}], "deployment_fields": [{"name": "deployment_id", "label": "Belegungs-/Einsatz-ID", "type": "text", "required": true, "section": "Sensor und Kanal", "help": "Eindeutige Kennung dieses Einsatzes. Bei Versetzung oder Austausch erhält der Folgeeinsatz eine eigene Kennung.", "label_en": "Deployment ID", "section_en": "Sensor & Channel", "help_en": "Unique identifier for this deployment. Relocation or replacement gets a new deployment ID."}, {"name": "hub_id", "label": "Zugehörige Installation", "type": "hub", "required": true, "section": "Sensor und Kanal", "help": "Wähle die Installation, deren Empfänger den Sensor erfasst. Lege zuerst den Hub im Tab „Hub-Installation“ an.", "label_en": "Parent Installation", "section_en": "Sensor & Channel", "help_en": "Select the hub installation receiving this sensor. Create the hub first on the Hub Installation tab."}, {"name": "sensor_id", "label": "Physische Sensor-ID", "type": "text", "required": true, "section": "Sensor und Kanal", "help": "Wähle einen bereits erfassten physischen Sensor oder vergib eine neue Inventarkennung. Derselbe Sensor behält sie bei einer Versetzung und in allen Gruppen eines Kombigeräts.", "label_en": "Physical Sensor ID", "section_en": "Sensor & Channel", "help_en": "Select an existing physical sensor or enter a new inventory ID. Keep the same ID across relocations and multi-group combo sensors."}, {"name": "model", "label": "Sensormodell", "type": "text", "required": true, "section": "Sensor und Kanal", "help": "Wähle das tatsächlich abgelesene Sensormodell. Bei einer abweichenden Beschriftung wähle „Anderes Modell“. Prüfe Kanal und Gerätekompatibilität am Hub.", "label_en": "Sensor Model", "section_en": "Sensor & Channel", "help_en": "Select the actual sensor model read from the device. Choose \"Other model\" if unlisted and verify hub compatibility."}, {"name": "channel", "label": "Kanal/Platz der Gruppe", "type": "integer", "min": 1, "required": true, "section": "Sensor und Kanal", "help": "Übernimm den am Empfänger überprüften Datenkanal dieser Gruppe. Eine Einzelgruppe hat den Platz 1.", "label_en": "Group Channel / Slot", "section_en": "Sensor & Channel", "help_en": "Enter the data channel verified on the receiver for this group. Single-slot groups use channel 1."}, {"name": "sensor_code", "label": "Aufklebercode / Scan", "type": "scan", "section": "Sensor und Kanal", "help": "Übernimm den Inhalt des Geräteaufklebers unverändert. Ein Produktlink ist möglich. Trage die am Empfänger sichtbare Funkkennung separat ein und lass WLAN-Zugangscodes aus.", "label_en": "Label Code / Scan", "section_en": "Sensor & Channel", "help_en": "Record the device sticker content verbatim (product URLs are fine). Enter the receiver radio ID separately and never scan Wi-Fi credentials."}, {"name": "code_photo", "label": "Foto des Sensoraufklebers", "type": "photo", "section": "Sensor und Kanal", "help": "Relativer Pfad zum Foto, auf dem der Aufkleber lesbar ist, etwa fotos/aufkleber-01.jpg.", "label_en": "Sensor Label Photo", "section_en": "Sensor & Channel", "help_en": "Relative path to a legible photo of the device label, e.g. fotos/label-01.jpg."}, {"name": "radio_id", "label": "Sensor-Funkkennung", "type": "text", "section": "Sensor und Kanal", "help": "Übernimm die Sensor-ID aus der Geräteübersicht des Empfängers. Diese ID belegt zusammen mit der Prüfung die Kanalzuordnung.", "label_en": "Sensor Radio ID", "section_en": "Sensor & Channel", "help_en": "Copy the sensor ID shown in the receiver device overview to substantiate channel assignment."}, {"name": "assignment_status", "label": "Gerät und Kanal zugeordnet", "type": "select", "required": true, "section": "Zuordnung prüfen", "options": {"offen": "Noch nicht eindeutig zugeordnet", "bestaetigt": "Gerät, Funk-ID und Kanal geprüft"}, "help": "Wähle „bestätigt“ erst, wenn die Funkkennung eindeutig am angegebenen Kanal geprüft wurde und Prüfmethode sowie Beleg erfasst sind.", "label_en": "Device & Channel Verified", "section_en": "Verify Assignment", "help_en": "Select \"Confirmed\" only after verifying the radio ID on this channel and documenting method and evidence.", "options_en": {"offen": "Not yet unambiguously assigned", "bestaetigt": "Device, radio ID, and channel verified"}}, {"name": "assignment_method", "label": "So wurde die Zuordnung geprüft", "type": "select", "section": "Zuordnung prüfen", "options": {"aufkleber": "Funk-ID am Gerät stimmt mit Hub überein", "einzeltest": "Eindeutiger Test am einzelnen Sensor", "altbeleg": "Vorhandenes Zuordnungsprotokoll"}, "help": "Wähle die tatsächlich verwendete Prüfmethode. Bei einer offenen Zuordnung kannst du das Feld leer lassen.", "label_en": "Verification Method", "section_en": "Verify Assignment", "help_en": "Select the method used to verify the assignment. Leave blank while assignment status is open.", "options_en": {"aufkleber": "Device label radio ID matches hub", "einzeltest": "Unambiguous single-sensor test", "altbeleg": "Existing assignment log"}}, {"name": "assignment_note", "label": "Prüfnotiz / Beleg", "type": "multiline", "section": "Zuordnung prüfen", "help": "Beschreibe knapp den Prüfschritt, das Datum und das Ergebnis. Halte fest, wie du Gerät, Funkkennung und Kanal verbunden hast.", "label_en": "Verification Note / Evidence", "section_en": "Verify Assignment", "help_en": "Briefly document verification step, date, and result linking physical device, radio ID, and channel."}, {"name": "use_status", "label": "Datenquelle dieser Gruppe", "type": "select", "required": true, "section": "Sensor und Kanal", "options": {"aktiv": "Aktive Datenquelle", "empfangen": "Empfangen, andere Quelle hat Vorrang", "inaktiv": "Inventar / außer Betrieb"}, "help": "Wähle „Aktive Datenquelle“ für den Sensor, dessen Werte der Hub auf diesem Kanal verwendet. Für andere Geräte wähle den zutreffenden Inventar- oder Empfangsstatus.", "label_en": "Group Data Source Status", "section_en": "Sensor & Channel", "help_en": "Select \"Active data source\" for the sensor used by the hub on this channel, or choose received/inactive status.", "options_en": {"aktiv": "Active data source", "empfangen": "Received, another source takes priority", "inaktiv": "Inventory / out of service"}}, {"name": "longitude", "label": "Sensor · Länge (°)", "type": "number", "min": -180, "max": 180, "required": true, "section": "Eigener Messort", "help": "Längengrad am Messfühler in WGS84-Dezimalgrad. Osten ist positiv. Verwende die Position des Fühlers.", "label_en": "Sensor · Longitude (°)", "section_en": "Sensor Site", "help_en": "Sensor probe longitude in WGS84 decimal degrees (East positive). Measure at the sensor itself."}, {"name": "latitude", "label": "Sensor · Breite (°)", "type": "number", "min": -90, "max": 90, "required": true, "section": "Eigener Messort", "help": "Breitengrad am Messfühler in WGS84-Dezimalgrad. Norden ist positiv. Verwende die Position des Fühlers.", "label_en": "Sensor · Latitude (°)", "section_en": "Sensor Site", "help_en": "Sensor probe latitude in WGS84 decimal degrees (North positive). Measure at the sensor itself."}, {"name": "site_id", "label": "Messort-ID", "type": "text", "required": true, "section": "Eigener Messort", "help": "Vergib eine Kennung für den tatsächlichen Messort. Beim Austausch am gleichen Ort bleibt sie gleich. Bei einer Versetzung erhält der neue Messort eine eigene Kennung.", "label_en": "Site ID", "section_en": "Sensor Site", "help_en": "Identifier for the physical measurement site. Keep the same ID when replacing a sensor at the same site; use a new ID on relocation."}, {"name": "site_status", "label": "Aufstellstatus", "type": "select", "required": true, "section": "Eigener Messort", "options": {"provisorisch": "Provisorisch", "dauerhaft": "Dauerhaft"}, "help": "Wähle „Provisorisch“ für einen vorläufigen Messort oder „Dauerhaft“ für eine bestätigte dauerhafte Aufstellung. Der Status gehört zu diesem Einsatz.", "label_en": "Site Status", "section_en": "Sensor Site", "help_en": "Choose \"Provisional\" for a temporary location or \"Permanent\" for a confirmed long-term site.", "options_en": {"provisorisch": "Provisional", "dauerhaft": "Permanent"}}, {"name": "position_method", "label": "Positionsbestimmung", "type": "text", "required": true, "section": "Eigener Messort", "help": "Beschreibe die Methode der Positionsbestimmung, etwa GNSS mit Tablet oder Kartendigitalisierung.", "label_en": "Positioning Method", "section_en": "Sensor Site", "help_en": "Describe how coordinates were determined, e.g. Mini-DGPS, tablet GNSS, or map digitization."}, {"name": "accuracy_m", "label": "Positionsunsicherheit (m)", "type": "number", "min": 0, "section": "Eigener Messort", "help": "Geschätzte horizontale Unsicherheit der Position in Metern. Lass das Feld leer, wenn sie nicht bekannt ist.", "label_en": "Horizontal Uncertainty (m)", "section_en": "Sensor Site", "help_en": "Estimated horizontal position uncertainty in meters. Leave blank if unknown."}, {"name": "height_m", "label": "Höhe über Boden (m)", "type": "number", "min": 0, "section": "Einbau", "help": "Höhe des Fühlers über der lokalen Bodenoberfläche in Metern. Nutze bei eingegrabenen Fühlern das Feld für die Tiefe.", "label_en": "Height Above Ground (m)", "section_en": "Mounting / Installation", "help_en": "Sensor height above local ground surface in meters. Use depth for buried probes."}, {"name": "depth_m", "label": "Tiefe unter Boden (m)", "type": "number", "min": 0, "section": "Einbau", "help": "Positive Tiefe des Fühlers unter der lokalen Bodenoberfläche in Metern. Lass das Höhenfeld dann leer.", "label_en": "Depth Below Ground (m)", "section_en": "Mounting / Installation", "help_en": "Positive sensor depth below local ground surface in meters. Leave height blank."}, {"name": "shield", "label": "Schutz / Gehäuse / Einbau", "type": "text", "section": "Einbau", "help": "Beschreibe Strahlungsschutz, Gehäuse oder Art des Einbaus, soweit sie für die Messung relevant sind.", "label_en": "Radiation Shield / Housing / Mounting", "section_en": "Mounting / Installation", "help_en": "Describe radiation shield, enclosure, or installation details relevant to measurements."}, {"name": "orientation_deg", "label": "Ausrichtung (°)", "type": "number", "min": 0, "max": 359.999999, "section": "Einbau", "help": "Ausrichtung in Grad von geografisch Nord im Uhrzeigersinn, zum Beispiel 90 für Osten. Bei bedeutungsloser Ausrichtung leer lassen.", "label_en": "Orientation (°)", "section_en": "Mounting / Installation", "help_en": "Compass bearing in degrees clockwise from true North (e.g. 90 for East). Leave blank if irrelevant."}, {"name": "start_utc", "label": "Gültig ab", "type": "timestamp", "required": true, "section": "Einsatzzeit", "help": "Tatsächlicher Einsatzbeginn mit Sekunden und Zeitzone im Format JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz.", "label_en": "Valid From", "section_en": "Deployment Period", "help_en": "Actual deployment start with seconds and timezone: YYYY-MM-DDThh:mm:ssZ or with UTC offset."}, {"name": "end_utc", "label": "Gültig bis (exklusiv)", "type": "timestamp", "section": "Einsatzzeit", "help": "Erster Zeitpunkt, zu dem dieser Einsatz nicht mehr galt. Datum und Uhrzeit mit Sekunden und Zeitzone angeben. Bei laufendem Einsatz leer lassen.", "label_en": "Valid Until (exclusive)", "section_en": "Deployment Period", "help_en": "First timestamp when this deployment was no longer active (seconds + timezone). Leave blank if ongoing."}, {"name": "observer", "label": "Aufgenommen durch", "type": "text", "required": true, "section": "Dokumentation", "help": "Trage den Namen oder das vereinbarte Kürzel der aufnehmenden Person ein.", "label_en": "Recorded By", "section_en": "Documentation", "help_en": "Name or agreed initials of the person recording the deployment."}, {"name": "photo", "label": "Sensor-/Standortfoto", "type": "photo", "section": "Dokumentation", "help": "Relativer Pfad zum Foto vom Einbau und Messort, etwa fotos/messort-01.jpg. Lege die Bilddatei separat ab.", "label_en": "Sensor / Site Photo", "section_en": "Documentation", "help_en": "Relative path to photo of mounting and surroundings, e.g. fotos/site-01.jpg. Store image file separately."}, {"name": "notes", "label": "Gelände, Vegetation und Besonderheiten", "type": "multiline", "section": "Dokumentation", "help": "Beschreibe Gelände, Vegetation, Abschattung, Änderungen oder andere Umstände, die für diese Messung wichtig sind.", "label_en": "Terrain, Vegetation & Notes", "section_en": "Documentation", "help_en": "Document terrain, canopy/shading, changes, or site factors affecting measurements."}], "mapping_fields": [{"name": "mapping_id", "label": "Messgrößen-ID", "type": "text", "required": true, "section": "Messgröße", "help": "Vergib eine eindeutige Kennung für diese Messgröße an diesem Einsatz.", "label_en": "Mapping ID", "section_en": "Measured Variable", "help_en": "Assign a unique identifier for this variable mapping on this deployment."}, {"name": "deployment_id", "label": "Zugehöriger Einsatz", "type": "deployment", "required": true, "section": "Messgröße", "help": "Wähle den Sensor-Einsatz mit dem passenden Messort und der passenden Gültigkeitszeit. Bei einem Kombisensor kann ein Einsatz mehrere Messgrößen haben.", "label_en": "Linked Deployment", "section_en": "Measured Variable", "help_en": "Select the sensor deployment with the matching site and active period. Combo sensors may have multiple variables."}, {"name": "variable", "label": "Fachliche Messgröße", "type": "text", "required": true, "section": "Messgröße", "help": "Trage die fachliche Messgröße ein, beispielsweise Bodentemperatur oder volumetrische Bodenfeuchte.", "label_en": "Measured Variable", "section_en": "Measured Variable", "help_en": "Enter the physical variable name, e.g. soil temperature or volumetric soil moisture."}, {"name": "unit", "label": "Tatsächliche Einheit", "type": "text", "required": true, "section": "Messgröße", "help": "Übernimm die dokumentierte Einheit des Werts, zum Beispiel °C, % oder hPa. Begründe abweichende Schreibweisen in den Hinweisen.", "label_en": "Actual Unit", "section_en": "Measured Variable", "help_en": "Enter the documented unit, e.g. °C, %, or hPa. Explain any non-standard notation in notes."}, {"name": "api_field", "label": "Vollständiges Cloud-Feld", "type": "text", "section": "Cloud-Zuordnung", "help": "Übernimm den vollständigen Feldnamen aus einem echten API-Nachweis einschließlich Gruppe und Unterfeld. Lass das Feld bei unklarer Zuordnung offen.", "label_en": "Full Cloud API Field", "section_en": "Cloud Mapping", "help_en": "Enter the exact API field name (group.field) from a real API record. Leave blank if unverified."}, {"name": "verification", "label": "Zuordnungsstand", "type": "select", "required": true, "section": "Cloud-Zuordnung", "options": {"offen": "Zuordnung offen", "bestaetigt": "Gerät, Kanal und Feld bestätigt"}, "help": "Wähle „bestätigt“, wenn du den Zusammenhang zwischen diesem Einsatz und dem vollständigen Cloud-Feld nachweisen kannst.", "label_en": "Mapping Verification", "section_en": "Cloud Mapping", "help_en": "Select \"Confirmed\" only when the link between this deployment and the exact API field is proven.", "options_en": {"offen": "Mapping open", "bestaetigt": "Device, channel, and field confirmed"}}, {"name": "evidence", "label": "Nachweis der Zuordnung", "type": "text", "section": "Cloud-Zuordnung", "help": "Nenne das konkrete Prüfprotokoll oder den Nachweis, mit Datum und gegebenenfalls Dateiname. Für bestätigte Cloud-Zuordnungen ist der Nachweis erforderlich.", "label_en": "Verification Evidence", "section_en": "Cloud Mapping", "help_en": "Name the test log or evidence with date and filename. Required for confirmed cloud mappings."}, {"name": "time_support", "label": "Zeitstempel bedeutet", "type": "select", "required": true, "section": "Zeitbezug", "options": {"unbekannt": "Noch ungeklärt", "instant": "Momentanwert", "interval_start": "Intervallanfang", "interval_center": "Intervallmitte", "interval_end": "Intervallende"}, "help": "Wähle, ob der Zeitstempel einen einzelnen Messzeitpunkt oder den Beginn, die Mitte oder das Ende eines Intervalls bezeichnet. Wähle bei fehlender Dokumentation „unbekannt“.", "label_en": "Timestamp Represents", "section_en": "Time Support", "help_en": "Indicate whether timestamps denote an instant or the start, center, or end of an aggregation interval.", "options_en": {"unbekannt": "Not yet determined", "instant": "Instantaneous value", "interval_start": "Interval start", "interval_center": "Interval center", "interval_end": "Interval end"}}, {"name": "interval_seconds", "label": "Aufzeichnungsintervall (s)", "type": "integer", "min": 1, "max": 2147483647, "section": "Zeitbezug", "help": "Zeitabstand zwischen Aufzeichnungen in Sekunden, zum Beispiel 300 für fünf Minuten. Bei unbekanntem Intervall leer lassen.", "label_en": "Sampling Interval (s)", "section_en": "Time Support", "help_en": "Interval between observations in seconds (e.g. 300 for 5 minutes). Leave blank if unknown."}, {"name": "notes", "label": "Hinweise zur Messgröße", "type": "multiline", "section": "Dokumentation", "help": "Ergänze Besonderheiten zur Messgröße, Einheit oder zeitlichen Aggregation.", "label_en": "Variable Notes", "section_en": "Documentation", "help_en": "Add notes on sensor calibration, unit conventions, or temporal aggregation."}], "model_limits": {"GW1000": {"soil": 8}}, "hub_models": ["GW1000", "GW1100", "GW1200", "GW2000", "GW3000", "WS6210", "WN1820", "WN1821", "WN1920", "WN1980", "WS3800", "WS3820", "WS3900", "WS3910", "HP2550", "HP2560", "HP3500"], "model_references": {"AC1100": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"}, "GW1000": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}, "GW1100": {"title": "GW1100-Handbuch", "url": "https://oss.ecowitt.net/uploads/20241112/GW1100%20Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/GW1100_591e38aa-a707-4d57-a950-cf2eeda16958.jpg?v=1770087315&width=200", "product": "https://shop.ecowitt.com/products/gw1100"}, "GW1200": {"title": "GW1200 · Anleitung und Datenblatt", "url": "https://www.ecowitt.com/shop/goodsDetail/299", "image": "https://shop.ecowitt.com/cdn/shop/files/GW1200-1.jpg?v=1716887960&width=200", "product": "https://shop.ecowitt.com/products/gw1200"}, "GW2000": {"title": "GW2000 · Herstellerunterlagen", "url": "https://www.ecowitt.com/main/product/178?series_name=GW2000", "image": "https://shop.ecowitt.com/cdn/shop/products/1.jpg?v=1651111157&width=200", "product": "https://shop.ecowitt.com/products/gw2000"}, "GW3000": {"title": "GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/GW3000-_-1600x1600_74fa14c1-67d5-4ba2-8acf-14b804f74bee.jpg?v=1751342041&width=200", "product": "https://shop.ecowitt.com/products/gw3000"}, "HP2550": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot", "image": "https://shop.ecowitt.com/cdn/shop/files/1-2_e5b08435-ae6c-4292-b231-d9cf69a6af6f.jpg?v=1757402595&width=200", "product": "https://shop.ecowitt.com/products/hp2550_c", "image_model": "HP2550_C"}, "HP2560": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot", "image": "https://shop.ecowitt.com/cdn/shop/products/2560_3b64ff6c-41ec-46c0-9ab3-c5c0143d7ba3.jpg?v=1658199007&width=200", "product": "https://shop.ecowitt.com/products/hp2560_c", "image_model": "HP2560_C"}, "HP3500": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}, "Integrierter Hubsensor": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"}, "LDS01": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/LDS01_5bdedaa9-cf71-420c-b525-4febe9327021.jpg?v=1796369615&width=200", "product": "https://shop.ecowitt.com/products/lds01"}, "WFC01": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WFC01_-_1600X1600_d2590245-df00-4b19-863d-9864dbf73f7f.jpg?v=1718101259&width=200", "product": "https://shop.ecowitt.com/products/wittflow-wfc01"}, "WFC02": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WFC02-1.jpg?v=1743067156&width=200", "product": "https://shop.ecowitt.com/products/wfc02"}, "WH31": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/files/WN31_d012178c-a55f-4e6d-9a2f-dd5b62eed82c.jpg?v=1755585812&width=200", "product": "https://shop.ecowitt.com/products/wn31", "image_model": "WN31 / WH31"}, "WH40": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11"}, "WH40H": {"title": "Ecowitt · Sensorkatalog mit Datenblättern", "url": "https://shop.ecowitt.com/collections/wifi-sensor/", "image": "https://shop.ecowitt.com/cdn/shop/files/1_7d5d8184-99ef-4e46-b05e-b3622bdf201c.jpg?v=1764918086&width=200", "product": "https://shop.ecowitt.com/products/wh40h"}, "WH41": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/files/WH41_1600x1600_Type-C.jpg?v=1761547520&width=200", "product": "https://shop.ecowitt.com/products/wh41"}, "WH43": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/products/png_e685778e-dc08-4249-bfb6-d60decd5b4a5.jpg?v=1639557085&width=200", "product": "https://shop.ecowitt.com/products/wh43"}, "WH45": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11"}, "WH46": {"title": "WH46 · Herstellerunterlagen", "url": "https://www.ecowitt.com/main/product/296?series_name=WH46"}, "WH46D": {"title": "WH46D-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260330/WH46DManual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WH46D-1600x1600-_1_7328edb7-44bb-46f6-89b7-eedb5ffe98ae.jpg?v=1726821260&width=200", "product": "https://shop.ecowitt.com/products/wh46d"}, "WH51": {"title": "WH51-Handbuch (Deutsch)", "url": "https://oss.ecowitt.net/uploads/20250801/WH51%20Deutschsprachiges%20Handbuch.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WH51_fe602e66-7048-4b09-b384-a2412c347c30.jpg?v=1718276807&width=200", "product": "https://shop.ecowitt.com/products/wh51"}, "WH51L": {"title": "WH51L-Handbuch", "url": "https://oss.ecowitt.net/uploads/20250228/WH51L.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WH51-1600x1600_1_35513292-bb56-42fb-bb8e-2b7f85269fff.jpg?v=1699859903&width=200", "product": "https://shop.ecowitt.com/products/wh51l"}, "WH52": {"title": "WH52-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260130/WH52UserManual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/1_fb1704be-f60b-447d-888e-5760184638da.jpg?v=1766742726&width=200", "product": "https://shop.ecowitt.com/products/wh52"}, "WH55": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/products/WH55.jpg?v=1665556277&width=200", "product": "https://shop.ecowitt.com/products/wh55"}, "WH57": {"title": "WH57 · Technische Daten von Fine Offset", "url": "https://www.foshk.com/other_sensors/wh57.html", "image": "https://shop.ecowitt.com/cdn/shop/files/WH57_1_1.jpg?v=1763117404&width=200", "product": "https://shop.ecowitt.com/products/wh57"}, "WN1820": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot", "image": "https://shop.ecowitt.com/cdn/shop/files/WN1820_C_1742806099.jpg?v=1744861225&width=200", "product": "https://shop.ecowitt.com/products/wn1820_c", "image_model": "WN1820_C"}, "WN1821": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}, "WN1920": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot", "image": "https://shop.ecowitt.com/cdn/shop/files/WN1920_C-4_9.jpg?v=1763117248&width=200", "product": "https://shop.ecowitt.com/products/wn1920", "image_model": "WN1920_C"}, "WN1980": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/products/8b7b09483cd83ef512c6f9f2eb95513b.jpg?v=1668509534&width=200", "product": "https://shop.ecowitt.com/products/wn1980_c", "image_model": "WN1980_C"}, "WN20": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/2_db86b0b6-a7ea-446d-a5ec-9e24bf8052ff.jpg?v=1757406431&width=200", "product": "https://shop.ecowitt.com/products/wn20"}, "WN30": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/products/png_5f30f3f1-8cb7-46c2-9ca4-d78b0770ae5a.jpg?v=1639557072&width=200", "product": "https://shop.ecowitt.com/products/wn30"}, "WN31": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WN31_d012178c-a55f-4e6d-9a2f-dd5b62eed82c.jpg?v=1755585812&width=200", "product": "https://shop.ecowitt.com/products/wn31"}, "WN31EP": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"}, "WN32": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WN32_1600x1600_44dc4a3a-8880-4710-8828-9f734c724923.jpg?v=1773886006&width=200", "product": "https://shop.ecowitt.com/products/wn32"}, "WN32EP": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_5392eef2-eae8-4431-ba2e-6a41af494a2e.jpg?v=1639557031&width=200", "product": "https://shop.ecowitt.com/products/wn32ep", "image_model": "WN32EP / WH32_EP"}, "WN32P": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WH32.jpg?v=1773886006&width=200", "product": "https://shop.ecowitt.com/products/wn32p"}, "WN34D": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/54470088-4009-465f-ac96-99b9ef5aaeeb.jpg?v=1744273980&width=200", "product": "https://shop.ecowitt.com/products/wn34d"}, "WN34L": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/files/WN34L-1600x1600_1.jpg?v=1752127697&width=200", "product": "https://shop.ecowitt.com/products/wn34l"}, "WN34S": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/files/WN34S-_1600x1600_6dac2736-f6c3-450b-a0e0-46859b2672bf.jpg?v=1752120115&width=200", "product": "https://shop.ecowitt.com/products/wn34s"}, "WN35": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_724b0f8b-8d7c-4ada-b238-7ba1cc7a050f.jpg?v=1639557046&width=200", "product": "https://shop.ecowitt.com/products/wn35"}, "WN36": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11", "image": "https://shop.ecowitt.com/cdn/shop/files/1_55f07cfe-6dfd-46db-a95e-6127f5018bbb.jpg?v=1790069087&width=200", "product": "https://shop.ecowitt.com/products/wn36"}, "WN38": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/5_0221958b-49fb-4a98-81ea-77658097827d.jpg?v=1763629261&width=200", "product": "https://shop.ecowitt.com/products/wn38"}, "WN51": {"title": "Fine Offset · Handbuch mit Sensortabelle", "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11"}, "WN64": {"title": "Ecowitt · Sensorkatalog mit Datenblättern", "url": "https://shop.ecowitt.com/collections/wifi-sensor/", "image": "https://shop.ecowitt.com/cdn/shop/files/Main_91c17b73-7c81-40a8-b5d3-d6dfd2d332a5.jpg?v=1795405244&width=200", "product": "https://shop.ecowitt.com/products/wn64"}, "WN67": {"title": "Ecowitt · Sensorübersicht im GW3000-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"}, "WS3800": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}, "WS3820": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot"}, "WS39": {"title": "Ecowitt · Kompatibilitätsübersicht für diese Sensorvarianten", "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000"}, "WS3900": {"title": "WS3900 · Anleitung und Datenblatt", "url": "https://shop.ecowitt.com/products/ws3900_c", "image": "https://shop.ecowitt.com/cdn/shop/files/WS3900_1600x1600_0b4094c7-d41d-48f5-bdf7-3ca3d0667137.jpg?v=1715827246&width=200", "product": "https://shop.ecowitt.com/products/ws3900_c", "image_model": "WS3900_C"}, "WS3910": {"title": "Herstellerübersicht für Gateways und Konsolen", "url": "https://github.com/Ecowitt/ha-ecowitt-iot", "image": "https://shop.ecowitt.com/cdn/shop/files/WS3910-CO_1600X1600_9271f4af-d423-4c07-9aa9-8d6c9260c985.jpg?v=1715827165&width=200", "product": "https://shop.ecowitt.com/products/ws3910_c", "image_model": "WS3910_C"}, "WS6210": {"title": "WS6210-Handbuch", "url": "https://oss.ecowitt.net/uploads/20250725/WS6210-User%20Manual.pdf"}, "WS68": {"title": "Ecowitt · Sensorkatalog mit Datenblättern", "url": "https://shop.ecowitt.com/collections/wifi-sensor/", "image": "https://shop.ecowitt.com/cdn/shop/products/8152.jpg?v=1749718803&width=200", "product": "https://shop.ecowitt.com/products/ws68"}, "WS69": {"title": "WS69-Handbuch", "url": "https://oss.ecowitt.net/uploads/20260224/WS69Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_66a258dd-a402-4451-952e-346d01fe6c24.jpg?v=1639557021&width=200", "product": "https://shop.ecowitt.com/products/ws69"}, "WS69P": {"title": "Ecowitt · Kompatibilitätsübersicht für diese Sensorvarianten", "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000"}, "WS80": {"title": "Ecowitt · Sensorkatalog mit Datenblättern", "url": "https://shop.ecowitt.com/collections/wifi-sensor/", "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_c5785e25-f48f-43fd-8b03-2f2feea438a2.jpg?v=1764918086&width=200", "product": "https://shop.ecowitt.com/products/ws80"}, "WS85": {"title": "Ecowitt · Sensorkatalog mit Datenblättern", "url": "https://shop.ecowitt.com/collections/wifi-sensor/", "image": "https://shop.ecowitt.com/cdn/shop/files/WS85_main.jpg?v=1752824352&width=200", "product": "https://shop.ecowitt.com/products/ws85"}, "WS90": {"title": "WS90-Handbuch", "url": "https://oss.ecowitt.net/uploads/20251226/WS90%20Manual.pdf", "image": "https://shop.ecowitt.com/cdn/shop/files/WN90LP.jpg?v=1753414543&width=200", "product": "https://shop.ecowitt.com/products/ws90"}, "WS90P": {"title": "Ecowitt · Kompatibilitätsübersicht für diese Sensorvarianten", "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000"}}, "title_en": "Ecowitt Installation", "capacity_reference_en": "Shared form for Ecowitt gateways. The group catalog shows GW3000 upper limits; GW1000 is limited to 8 soil moisture channels. Model and firmware determine actually supported sensors.", "stations": []}</script>
 <script>
 'use strict';
 const schema = JSON.parse(document.getElementById('form-schema').textContent);
+let uiLang = 'de';
+const UI = {
+ de: {
+  pageTitle: 'Ecowitt · Installation und Sensorstandorte',
+  brand: 'Ecowitt-Datenhub · Feldaufnahme',
+  headline: 'Eine Installation. Viele Messorte.',
+  subtitle: 'Hub, Sensorbelegungen und Messgrößen gemeinsam dokumentieren.',
+  dashboardLink: 'Zum Wetterdashboard',
+  downloadBtn: 'JSON herunterladen',
+  importBtn: 'JSON öffnen',
+  importAria: 'Installationsdatei öffnen',
+  importHelp: 'Wähle die JSON-Datei einer vollständigen Feldaufnahme. Die Datei wird in diesem Fenster geöffnet.',
+  helpBtn: 'Hilfe',
+  navTitle: 'Installation und Kanäle',
+  flowTitle: 'So erfasst du eine Station',
+  step1: '<strong>Station wählen</strong> oder einen vorhandenen Stand mit „JSON öffnen“ laden.',
+  step2: '<strong>Hub erfassen</strong> und „Eintrag übernehmen“ wählen.',
+  step3: '<strong>Sensoren erfassen</strong> und jeden Einsatz übernehmen. Messgrößen bei Bedarf im gleichnamigen Tab zuordnen.',
+  step4: '<strong>Station sichern</strong> mit „JSON herunterladen“. Zugehörige Fotos separat aufbewahren.',
+  stationPickerLabel: 'Station für die Feldaufnahme',
+  stationPickerHelp: 'Wähle die Station aus der Datenhub-Konfiguration oder „Weitere Installation“. Für jede Station lädst du eine eigene JSON-Datei herunter. Beim Wechsel bleiben die übernommenen Einträge dieses Fensters erhalten.',
+  otherStation: 'Weitere Installation / ohne Vorgabe',
+  notice: 'Einträge bleiben bis zum JSON-Download nur in diesem Fenster. Aufnahmedaten außerhalb des Code-Repos speichern. Fotos separat im Projektordner ablegen.',
+  hubFirstText: 'Du kannst die Modellunterlagen schon öffnen. Für die Erfassung eines Sensors lege zuerst die Hub-Installation an.',
+  hubFirstBtn: 'Hub-Installation öffnen',
+  saveNew: 'Eintrag übernehmen',
+  saveEdit: 'Änderungen übernehmen',
+  saveFollowUp: 'Folgeeinsatz übernehmen',
+  saveLogChange: 'Änderung protokollieren',
+  newBtn: 'Neuer Eintrag',
+  renameBtn: 'Umbenennen',
+  moveBtn: 'Versetzen',
+  replaceBtn: 'Austauschen',
+  removeBtn: 'Entfernen',
+  catalogHub: 'Hub- und Konsolenmodelle',
+  catalogSensor: 'Sensormodelle dieser Gruppe',
+  catalogHint: 'Vergleiche die Geräte anhand von Herstellerfoto und Unterlagen. „Übernehmen“ trägt das Modell ins Formular ein.',
+  productPage: 'Produktseite und Fotos',
+  chooseModel: 'Übernehmen',
+  chooseModelAria: m => m + ' als Modell übernehmen',
+  photoAria: m => 'Herstellerfoto und Produktseite für ' + m,
+  helpAria: l => 'Hilfe: ' + l,
+  pleaseSelect: 'Bitte auswählen',
+  customLabels: {model:'Anderes Modell',sensor_id:'Neue Sensor-ID',hub_station_id:'Andere Stations-ID'},
+  customEnter: l => l + ' eingeben',
+  catalogFallback: 'Ecowitt-Sensorkatalog',
+  tabHub: 'Hub-Installation',
+  tabMappings: 'Messgrößen und Cloud',
+  mappingsDesc: 'Eine oder mehrere Messgrößen je Sensorbelegung. Bestätigte Cloud-Felder benötigen einen Nachweis.',
+  groupDesc: (cap, models, qty) => `Bis ${cap} Datenkanäle pro Hub · ${models}. ${qty}.`,
+  channelWord: 'Kanal',
+  mappingOpen: 'Cloud-Zuordnung offen',
+  rangeConnector: ' bis ',
+  openWord: 'offen',
+  listTitle: n => 'Erfasste Einträge · ' + n,
+  storageDirty: 'Änderungen im Fenster – JSON herunterladen.',
+  storageClean: 'Dateiablage nach jedem Download prüfen.',
+  confirmDiscardStation: 'Offene Formulareingaben für diese Station verwerfen?',
+  confirmDiscard: 'Offene Formulareingaben verwerfen?',
+  confirmRemove: 'Eintrag aus diesem geöffneten Stand entfernen?',
+  confirmImport: 'Offene Änderungen verwerfen und die gewählte Datei öffnen?',
+  loadedForEdit: 'Eintrag zur Bearbeitung geladen.',
+  noteMoveDep: 'Trage die neue Einsatz-ID, den neuen Messort und den tatsächlichen Beginn ein. Zu diesem Zeitpunkt endet der bisherige Einsatz.',
+  noteReplaceDep: 'Wähle den Ersatzsensor oder gib seine neue Sensor-ID ein. Ergänze Einsatz-ID und Wechselzeit. Die Zuordnung wird für den Folgeeinsatz geprüft.',
+  noteMoveHub: 'Trage den neuen Hubstandort und die tatsächliche Wechselzeit unter „Aufgestellt seit“ ein.',
+  noteReplaceHub: 'Gib Modell, Firmware und die Wechselzeit unter „Aufgestellt seit“ ein. Die bisherigen aktiven Kanalbelegungen enden zum Wechsel. Lege neue Belegungen nach der Prüfung am neuen Empfänger an.',
+  savedMsg: 'Eintrag übernommen. Den vollständigen Stationsstand als JSON herunterladen.',
+  renameMsg: 'Ändere den Installationsnamen und übernimm den Eintrag.',
+  newMsg: 'Neuer leerer Eintrag.',
+  removedMsg: 'Eintrag entfernt.',
+  downloadBlocked: 'Offene Formulareingaben zuerst übernehmen oder über „Neuer Eintrag“ verwerfen.',
+  downloadStarted: 'JSON-Download angestoßen. Gespeicherte Datei prüfen; Bilddateien zusätzlich ablegen.',
+  importedMsg: 'Vollständiger Installationsstand geladen.',
+  footerPrefix: 'Kapazitätsreferenz · geprüft am 04.12.2026 · ',
+  footerSuffix: 'Keine Live-Prüfung. Keine Steuerfunktionen.',
+  notesSummary: 'Hinweise zur Aufnahme',
+  note1: 'Die Installation ist die Wurzel. Jede Sensorbelegung verweist auf einen Hub, erhält aber eigene Koordinaten und einen eigenen Zeitraum.',
+  note2: 'Bei Kombisensoren dieselbe physische Sensor-ID in den betreffenden Gruppen verwenden. Die Kapazitäten zählen Datenkanäle je Gruppe, keine zusätzlichen Geräte.',
+  note3: 'Bei Versetzung den alten Einsatz beenden und einen neuen anlegen. Aufklebercode unverändert erfassen und den Aufkleber fotografieren. Die Zuordnung zu Funk-ID und Kanal am Empfänger prüfen und mit Beleg bestätigen. Ohne Nachweis bleibt sie offen.',
+  note4: 'Unter „Messgrößen und Cloud“ beliebig viele Messgrößen pro Einsatz erfassen. Cloud-Felder und Einheiten werden nicht geraten. Bestätigte Zuordnungen benötigen einen Nachweis.',
+  note5: 'Zeiten benötigen Sekunden und eine Zeitzone: JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz. Ein offenes Ende bedeutet laufender Einsatz.',
+  note6: 'JSON öffnen lädt einen vollständigen Stand. JSON herunterladen sichert den gesamten Stand. Ein Austausch mit QField erfolgt über die Projektwerkzeuge; die Mobilgeräteanleitung liegt unter docs/qfield.md im Repository.',
+  errTimeFormat: 'Zeitformat: JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz.',
+  errCalendar: 'Ungültiger Kalenderzeitpunkt.',
+  errTime: 'Ungültiger Zeitpunkt.',
+  errFields: 'Datensatz hat andere Felder als die gemeinsame Vorlage.',
+  errType: l => l + ': ungültiger Datentyp.',
+  errRequired: l => l + ' fehlt.',
+  errInvalid: l => l + ' ist ungültig.',
+  errScanSecret: 'Dieser Code enthält Zugangsdaten. Nur den Geräte-/Sensoraufkleber aufnehmen.',
+  errPhotoPath: 'Fotos als relativen Projektpfad angeben.',
+  errSchema: 'Installationsdatei benötigt Formularschema Version 2 oder 3.',
+  errGroups: 'Sensorgruppen entsprechen nicht der Vorlage.',
+  errLists: 'Tabellen müssen Listen sein.',
+  errDupId: 'Doppelte Datensatz-ID.',
+  errSingleHub: 'Pro Projekt eine Hub-Installation; weitere Hubs in getrennten Projektordnern.',
+  errMissingHub: 'Zugehörige Hub-Installation fehlt.',
+  errDupDep: 'Einsatz-ID muss über alle Gruppen eindeutig sein.',
+  errCap: l => l + ': Gruppenkapazität überschritten.',
+  errHeightDepth: 'Höhe und Bodentiefe nicht gleichzeitig befüllen.',
+  errAssignProof: 'Bestätigte Geräte-/Kanalzuordnung benötigt Funk-ID, Prüfmethode und Beleg.',
+  errEndAfterStart: 'Einsatzende muss nach dem Beginn liegen.',
+  errOverlap: 'Ein Gruppenkanal ist im gleichen Zeitraum mehrfach belegt.',
+  errMissingDep: 'Zugehöriger Einsatz fehlt.',
+  errCloudProof: 'Bestätigte Cloud-Zuordnung benötigt API-Feld und Nachweis.',
+  errCloudActive: 'Bestätigte Cloud-Zuordnung benötigt eine aktive Datenquelle.',
+  errCloudOverlap: 'Ein bestätigtes Cloud-Feld ist zeitgleich mehrfach zugeordnet.',
+  errReplaceSensor: 'Ein Ersatzsensor braucht eine andere physische Sensor-ID.',
+  errMoveSensor: 'Beim Versetzen dieselbe Sensor-ID beibehalten. Für ein anderes Gerät „Austauschen“ wählen.',
+  errHubTime: 'Die Wechselzeit muss nach dem bisherigen Aufstellungszeitpunkt liegen.',
+  errHubAfterDep: 'Ein bereits eingetragener Einsatz beginnt nach oder genau zur Wechselzeit. Prüfe diesen Einsatz vor dem Hub-Austausch.',
+  errStationMatch: 'Die Stations-ID muss zur Station im Auswahlfeld oben passen.',
+ },
+ en: {
+  pageTitle: 'Ecowitt · Installation and Sensor Sites',
+  brand: 'Ecowitt Data Hub · Field Survey',
+  headline: 'One installation. Many sensor sites.',
+  subtitle: 'Document hub, sensor deployments, and cloud variable mappings together.',
+  dashboardLink: 'Weather Dashboard',
+  downloadBtn: 'Download JSON',
+  importBtn: 'Open JSON',
+  importAria: 'Open installation JSON file',
+  importHelp: 'Select a complete field installation JSON file to load into this window.',
+  helpBtn: 'Help',
+  navTitle: 'Installation & Channels',
+  flowTitle: 'How to record a station',
+  step1: '<strong>Choose a station</strong> or load an existing record via "Open JSON".',
+  step2: '<strong>Record the hub</strong> and click "Apply entry".',
+  step3: '<strong>Record sensors</strong> and apply each deployment. Link cloud variables under "Measurements & Cloud".',
+  step4: '<strong>Save the station</strong> with "Download JSON". Keep related photos in the project folder.',
+  stationPickerLabel: 'Station for field survey',
+  stationPickerHelp: 'Select a station from the data hub configuration or "Other installation". Download one JSON file per station; drafts in this window stay intact while switching.',
+  otherStation: 'Other installation / unconfigured',
+  notice: 'Entries remain in this browser window only until you download JSON. Store field records outside the code repository and keep photos in the project folder.',
+  hubFirstText: 'You can already browse device manuals. Create the Hub Installation first before adding sensor deployments.',
+  hubFirstBtn: 'Open Hub Installation',
+  saveNew: 'Apply entry',
+  saveEdit: 'Apply changes',
+  saveFollowUp: 'Save follow-up deployment',
+  saveLogChange: 'Record change',
+  newBtn: 'New entry',
+  renameBtn: 'Rename',
+  moveBtn: 'Relocate',
+  replaceBtn: 'Replace',
+  removeBtn: 'Remove',
+  catalogHub: 'Hub & console models',
+  catalogSensor: 'Sensor models for this group',
+  catalogHint: 'Compare devices using manufacturer photos and manuals. "Use model" fills the form field.',
+  productPage: 'Product page & photos',
+  chooseModel: 'Use model',
+  chooseModelAria: m => 'Use ' + m + ' as model',
+  photoAria: m => 'Manufacturer photo and product page for ' + m,
+  helpAria: l => 'Help: ' + l,
+  pleaseSelect: 'Please select',
+  customLabels: {model:'Other model',sensor_id:'New sensor ID',hub_station_id:'Other station ID'},
+  customEnter: l => 'Enter ' + l.toLowerCase(),
+  catalogFallback: 'Ecowitt sensor catalog',
+  tabHub: 'Hub Installation',
+  tabMappings: 'Measurements & Cloud',
+  mappingsDesc: 'One or more measured variables per sensor deployment. Confirmed cloud fields require verification evidence.',
+  groupDesc: (cap, models, qty) => `Up to ${cap} data channel(s) per hub · ${models}. ${qty}.`,
+  channelWord: 'Channel',
+  mappingOpen: 'Cloud mapping open',
+  rangeConnector: ' to ',
+  openWord: 'open',
+  listTitle: n => 'Recorded entries · ' + n,
+  storageDirty: 'Unsaved changes in window — download JSON.',
+  storageClean: 'Verify saved file after each download.',
+  confirmDiscardStation: 'Discard unsaved form inputs for this station?',
+  confirmDiscard: 'Discard unsaved form inputs?',
+  confirmRemove: 'Remove this entry from the current record?',
+  confirmImport: 'Discard unsaved changes and open the selected file?',
+  loadedForEdit: 'Entry loaded for editing.',
+  noteMoveDep: 'Enter the new deployment ID, new site, and actual relocation time. The previous deployment ends at that timestamp.',
+  noteReplaceDep: 'Choose the replacement sensor or enter a new sensor ID, deployment ID, and replacement time. Re-verify assignment for the new deployment.',
+  noteMoveHub: 'Enter the new hub location and actual change timestamp under "Installed Since".',
+  noteReplaceHub: 'Enter model, firmware, and change timestamp under "Installed Since". Active sensor deployments will end at that timestamp; add new ones after checking the new receiver.',
+  savedMsg: 'Entry applied. Download the complete station record as JSON.',
+  renameMsg: 'Update the installation name and apply the entry.',
+  newMsg: 'New blank entry.',
+  removedMsg: 'Entry removed.',
+  downloadBlocked: 'Apply open form edits first or discard them via "New entry".',
+  downloadStarted: 'JSON download started. Verify the saved file and store photos alongside it.',
+  importedMsg: 'Complete installation record loaded.',
+  footerPrefix: 'Capacity reference · checked 2026-12-04 · ',
+  footerSuffix: 'No live check. No device control functions.',
+  notesSummary: 'Field survey notes',
+  note1: 'The hub installation is the root record. Each sensor deployment links to a hub while carrying its own coordinates and validity period.',
+  note2: 'For combo sensors, reuse the same physical sensor ID across the relevant groups. Capacities count data channels per group, not separate devices.',
+  note3: 'When relocating a sensor, end the old deployment and create a new one. Record the sticker code verbatim and photograph it. Confirm radio ID and channel at the receiver with evidence; otherwise leave status open.',
+  note4: 'Under "Measurements & Cloud", record as many variables per deployment as needed. Never guess API fields or units; confirmed mappings require evidence.',
+  note5: 'Timestamps require seconds and timezone: YYYY-MM-DDThh:mm:ssZ or with UTC offset. An empty end timestamp indicates an ongoing deployment.',
+  note6: 'Open JSON loads a full snapshot; Download JSON saves the full snapshot. Exchange with QField uses the project CLI tools (see docs/qfield.md).',
+  errTimeFormat: 'Timestamp format: YYYY-MM-DDThh:mm:ssZ or with UTC offset.',
+  errCalendar: 'Invalid calendar timestamp.',
+  errTime: 'Invalid timestamp.',
+  errFields: 'Record fields do not match the shared form schema.',
+  errType: l => l + ': invalid value type.',
+  errRequired: l => l + ' is required.',
+  errInvalid: l => l + ' is invalid.',
+  errScanSecret: 'This code contains credentials. Only scan the device/sensor label.',
+  errPhotoPath: 'Provide photo paths relative to the project folder.',
+  errSchema: 'Installation file requires form schema version 2 or 3.',
+  errGroups: 'Sensor groups do not match the form schema.',
+  errLists: 'Record tables must be lists.',
+  errDupId: 'Duplicate record ID.',
+  errSingleHub: 'Keep one hub installation per project; use separate project folders for additional hubs.',
+  errMissingHub: 'Referenced hub installation is missing.',
+  errDupDep: 'Deployment ID must be unique across all groups.',
+  errCap: l => l + ': group channel capacity exceeded.',
+  errHeightDepth: 'Height and depth must not be filled simultaneously.',
+  errAssignProof: 'Confirmed device/channel assignment requires radio ID, verification method, and evidence note.',
+  errEndAfterStart: 'Deployment end must be after start.',
+  errOverlap: 'A group channel has overlapping active deployments.',
+  errMissingDep: 'Referenced deployment is missing.',
+  errCloudProof: 'Confirmed cloud mapping requires full API field and evidence.',
+  errCloudActive: 'Confirmed cloud mapping requires an active group data source.',
+  errCloudOverlap: 'A confirmed cloud field is assigned to overlapping deployments.',
+  errReplaceSensor: 'A replacement sensor must have a different physical sensor ID.',
+  errMoveSensor: 'Keep the same physical sensor ID when relocating. Choose "Replace" for a different device.',
+  errHubTime: 'Change timestamp must be after the previous installation timestamp.',
+  errHubAfterDep: 'An existing deployment starts at or after the replacement time. Review it before replacing the hub.',
+  errStationMatch: 'Station ID must match the station selected at the top.',
+ },
+};
+function msg(){return UI[uiLang]||UI.de;}
+function loc(item,key){return uiLang==='en'&&item&&Object.hasOwn(item,key+'_en')?item[key+'_en']:item?.[key];}
 function emptyData(){return {schema_version:3,hubs:[],deployments:Object.fromEntries(schema.groups.map(g=>[g.id,[]])),mappings:[]};}
 const legacyDefaults={sensor_code:'',code_photo:'',assignment_status:'offen',assignment_method:'',assignment_note:''};
 function capacity(group,hub){return schema.model_limits?.[hub?.model?.trim().toUpperCase()]?.[group.id]??group.capacity;}
 function parseTime(value){
  const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
- if(!m)throw Error('Zeitformat: JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz.');
+ if(!m)throw Error(msg().errTimeFormat);
  const [y,mo,d,h,mi,s]=m.slice(1,7).map(Number), dt=new Date(0);dt.setUTCFullYear(y,mo-1,d);dt.setUTCHours(h,mi,s,0);
- if(y<1||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d||h>23||mi>59||s>59||(m[7]!=='Z'&&(Number(m[9])>23||Number(m[10])>59)))throw Error('Ungültiger Kalenderzeitpunkt.');
- const stamp=Date.parse(value);if(!Number.isFinite(stamp))throw Error('Ungültiger Zeitpunkt.');return stamp;
+ if(y<1||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d||h>23||mi>59||s>59||(m[7]!=='Z'&&(Number(m[9])>23||Number(m[10])>59)))throw Error(msg().errCalendar);
+ const stamp=Date.parse(value);if(!Number.isFinite(stamp))throw Error(msg().errTime);return stamp;
 }
 function cleanRow(input,fields){
- if(!input||Array.isArray(input)||Object.keys(input).length!==fields.length||fields.some(f=>!Object.hasOwn(input,f.name)))throw Error('Datensatz hat andere Felder als die gemeinsame Vorlage.');
- const row={};for(const f of fields){const raw=input[f.name];if(raw!==null&&!['string','number'].includes(typeof raw))throw Error(f.label+': ungültiger Datentyp.');const v=raw===null?'':(f.type==='scan'?String(raw):String(raw).trim());row[f.name]=v;
- if(f.required&&!v)throw Error(f.label+' fehlt.');if(!v)continue;
- if(['number','integer'].includes(f.type)){const n=Number(v);if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v)||!Number.isFinite(n)||(f.type==='integer'&&!Number.isInteger(n))||n<(f.min??-Infinity)||n>(f.max??Infinity))throw Error(f.label+' ist ungültig.');}
- if(f.type==='scan'&&/(^\s*WIFI:|application_key|api_key|(?:^|[?;&\s])(?:access_token|token|password|passwd|secret|authorization)\s*[:=])/i.test(v))throw Error('Dieser Code enthält Zugangsdaten. Nur den Geräte-/Sensoraufkleber aufnehmen.');
- if(f.type==='select'&&!Object.hasOwn(f.options,v))throw Error(f.label+' ist ungültig.');if(f.type==='timestamp')parseTime(v);
- if(f.type==='photo'&&(/^[/\\]/.test(v)||v.includes(':')||v.replaceAll('\\','/').split('/').includes('..')))throw Error('Fotos als relativen Projektpfad angeben.');
+ if(!input||Array.isArray(input)||Object.keys(input).length!==fields.length||fields.some(f=>!Object.hasOwn(input,f.name)))throw Error(msg().errFields);
+ const row={};for(const f of fields){const lbl=loc(f,'label'),raw=input[f.name];if(raw!==null&&!['string','number'].includes(typeof raw))throw Error(msg().errType(lbl));const v=raw===null?'':(f.type==='scan'?String(raw):String(raw).trim());row[f.name]=v;
+ if(f.required&&!v)throw Error(msg().errRequired(lbl));if(!v)continue;
+ if(['number','integer'].includes(f.type)){const n=Number(v);if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v)||!Number.isFinite(n)||(f.type==='integer'&&!Number.isInteger(n))||n<(f.min??-Infinity)||n>(f.max??Infinity))throw Error(msg().errInvalid(lbl));}
+ if(f.type==='scan'&&/(^\s*WIFI:|application_key|api_key|(?:^|[?;&\s])(?:access_token|token|password|passwd|secret|authorization)\s*[:=])/i.test(v))throw Error(msg().errScanSecret);
+ if(f.type==='select'&&!Object.hasOwn(f.options,v))throw Error(msg().errInvalid(lbl));if(f.type==='timestamp')parseTime(v);
+ if(f.type==='photo'&&(/^[/\\]/.test(v)||v.includes(':')||v.replaceAll('\\','/').split('/').includes('..')))throw Error(msg().errPhotoPath);
  }return row;
 }
 function validate(input){
- if(!input||![2,3].includes(input.schema_version)||JSON.stringify(Object.keys(input).sort())!==JSON.stringify(['deployments','hubs','mappings','schema_version']))throw Error('Installationsdatei benötigt Formularschema Version 2 oder 3.');
- if(!input.deployments||JSON.stringify(Object.keys(input.deployments).sort())!==JSON.stringify(schema.groups.map(g=>g.id).sort()))throw Error('Sensorgruppen entsprechen nicht der Vorlage.');
- const result=emptyData(),checkRows=(rows,fields,key)=>{if(!Array.isArray(rows))throw Error('Tabellen müssen Listen sein.');const ids=new Set();return rows.map(r=>{const row=cleanRow(r,fields);if(ids.has(row[key]))throw Error('Doppelte Datensatz-ID.');ids.add(row[key]);return row;});};
- result.hubs=checkRows(input.hubs,schema.hub_fields,'hub_id');if(result.hubs.length>1)throw Error('Pro Projekt eine Hub-Installation; weitere Hubs in getrennten Projektordnern.');const hubIds=new Set(result.hubs.map(h=>h.hub_id)),deps=new Map(),occupied=new Map();
+ if(!input||![2,3].includes(input.schema_version)||JSON.stringify(Object.keys(input).sort())!==JSON.stringify(['deployments','hubs','mappings','schema_version']))throw Error(msg().errSchema);
+ if(!input.deployments||JSON.stringify(Object.keys(input.deployments).sort())!==JSON.stringify(schema.groups.map(g=>g.id).sort()))throw Error(msg().errGroups);
+ const result=emptyData(),checkRows=(rows,fields,key)=>{if(!Array.isArray(rows))throw Error(msg().errLists);const ids=new Set();return rows.map(r=>{const row=cleanRow(r,fields);if(ids.has(row[key]))throw Error(msg().errDupId);ids.add(row[key]);return row;});};
+ result.hubs=checkRows(input.hubs,schema.hub_fields,'hub_id');if(result.hubs.length>1)throw Error(msg().errSingleHub);const hubIds=new Set(result.hubs.map(h=>h.hub_id)),deps=new Map(),occupied=new Map();
  for(const g of schema.groups){result.deployments[g.id]=checkRows(input.schema_version===2&&Array.isArray(input.deployments[g.id])?input.deployments[g.id].map(r=>r&&typeof r==='object'?{...legacyDefaults,...r}:r):input.deployments[g.id],schema.deployment_fields,'deployment_id');for(const r of result.deployments[g.id]){
- if(!hubIds.has(r.hub_id))throw Error('Zugehörige Hub-Installation fehlt.');if(deps.has(r.deployment_id))throw Error('Einsatz-ID muss über alle Gruppen eindeutig sein.');const hub=result.hubs.find(h=>h.hub_id===r.hub_id);
+ if(!hubIds.has(r.hub_id))throw Error(msg().errMissingHub);if(deps.has(r.deployment_id))throw Error(msg().errDupDep);const hub=result.hubs.find(h=>h.hub_id===r.hub_id);
  const historical=r.end_utc&&parseTime(r.end_utc)<=parseTime(hub.installed_utc);
- if(Number(r.channel)>(historical?g.capacity:capacity(g,hub)))throw Error(g.label+': Gruppenkapazität überschritten.');if(r.height_m&&r.depth_m)throw Error('Höhe und Bodentiefe nicht gleichzeitig befüllen.');
- if(r.assignment_status==='bestaetigt'&&['radio_id','assignment_method','assignment_note'].some(n=>!r[n]))throw Error('Bestätigte Geräte-/Kanalzuordnung benötigt Funk-ID, Prüfmethode und Beleg.');
- const a=parseTime(r.start_utc),b=r.end_utc?parseTime(r.end_utc):Infinity;if(b<=a)throw Error('Einsatzende muss nach dem Beginn liegen.');const key=JSON.stringify([r.hub_id,g.id,Number(r.channel)]),previous=occupied.get(key)||[];if(r.use_status==='aktiv'){if(previous.some(([x,y])=>x<b&&a<y))throw Error('Ein Gruppenkanal ist im gleichen Zeitraum mehrfach belegt.');previous.push([a,b]);occupied.set(key,previous);}deps.set(r.deployment_id,r);
+ if(Number(r.channel)>(historical?g.capacity:capacity(g,hub)))throw Error(msg().errCap(loc(g,'label')));if(r.height_m&&r.depth_m)throw Error(msg().errHeightDepth);
+ if(r.assignment_status==='bestaetigt'&&['radio_id','assignment_method','assignment_note'].some(n=>!r[n]))throw Error(msg().errAssignProof);
+ const a=parseTime(r.start_utc),b=r.end_utc?parseTime(r.end_utc):Infinity;if(b<=a)throw Error(msg().errEndAfterStart);const key=JSON.stringify([r.hub_id,g.id,Number(r.channel)]),previous=occupied.get(key)||[];if(r.use_status==='aktiv'){if(previous.some(([x,y])=>x<b&&a<y))throw Error(msg().errOverlap);previous.push([a,b]);occupied.set(key,previous);}deps.set(r.deployment_id,r);
  }}
- result.mappings=checkRows(input.mappings,schema.mapping_fields,'mapping_id');const cloud=new Map();for(const r of result.mappings){if(!deps.has(r.deployment_id))throw Error('Zugehöriger Einsatz fehlt.');if(r.verification==='bestaetigt'){
- if(!r.api_field||!r.evidence)throw Error('Bestätigte Cloud-Zuordnung benötigt API-Feld und Nachweis.');const dep=deps.get(r.deployment_id);if(dep.use_status!=='aktiv')throw Error('Bestätigte Cloud-Zuordnung benötigt eine aktive Datenquelle.');const a=parseTime(dep.start_utc),b=dep.end_utc?parseTime(dep.end_utc):Infinity,key=JSON.stringify([dep.hub_id,r.api_field]),previous=cloud.get(key)||[];if(previous.some(([x,y])=>x<b&&a<y))throw Error('Ein bestätigtes Cloud-Feld ist zeitgleich mehrfach zugeordnet.');previous.push([a,b]);cloud.set(key,previous);
+ result.mappings=checkRows(input.mappings,schema.mapping_fields,'mapping_id');const cloud=new Map();for(const r of result.mappings){if(!deps.has(r.deployment_id))throw Error(msg().errMissingDep);if(r.verification==='bestaetigt'){
+ if(!r.api_field||!r.evidence)throw Error(msg().errCloudProof);const dep=deps.get(r.deployment_id);if(dep.use_status!=='aktiv')throw Error(msg().errCloudActive);const a=parseTime(dep.start_utc),b=dep.end_utc?parseTime(dep.end_utc):Infinity,key=JSON.stringify([dep.hub_id,r.api_field]),previous=cloud.get(key)||[];if(previous.some(([x,y])=>x<b&&a<y))throw Error(msg().errCloudOverlap);previous.push([a,b]);cloud.set(key,previous);
  }}return result;
 }
 let data=emptyData(),active='hubs',editing=null,draftDirty=false,exportDirty=false,operation=null;
@@ -100,12 +330,48 @@ const stationPicker=document.getElementById('station-picker');
 const fieldControls=new Map();
 const customOption='::freitext::';
 const isDeployment=()=>schema.groups.some(group=>group.id===active);
-const form=document.getElementById('entry-form'),tabInfo=[{id:'hubs',label:'Hub-Installation'},...schema.groups,{id:'mappings',label:'Messgrößen und Cloud'}];
+const form=document.getElementById('entry-form'),tabInfo=[{id:'hubs',label:'Hub-Installation',label_en:'Hub Installation'},...schema.groups,{id:'mappings',label:'Messgrößen und Cloud',label_en:'Measurements & Cloud'}];
 const rowList=(value,key)=>key==='hubs'||key==='mappings'?value[key]:value.deployments[key];
 const fieldList=key=>key==='hubs'?schema.hub_fields:key==='mappings'?schema.mapping_fields:schema.deployment_fields;
+function detectUiLang(){
+ try{
+  const p=new URLSearchParams(location.search).get('lang');
+  if(p==='de'||p==='en')return p;
+  const s=localStorage.getItem('ecowitt_lang');
+  if(s==='de'||s==='en')return s;
+ }catch{}
+ return 'de';
+}
+uiLang=detectUiLang();
 function message(value,error=false){const el=document.getElementById('message');el.textContent=value;el.classList.toggle('error',error);}
-function recordLabel(row,key){return key==='hubs'?row.name+' · '+row.model:key==='mappings'?row.variable+' · '+(row.api_field||'Cloud-Zuordnung offen'):row.sensor_id+' · Kanal '+row.channel+' · '+row.site_id;}
-function renderTabs(){const root=document.getElementById('tabs');root.replaceChildren();for(const t of tabInfo){const button=document.createElement('button');button.id='tab-'+t.id;button.setAttribute('role','tab');button.setAttribute('aria-controls','panel');button.setAttribute('aria-selected',active===t.id);button.tabIndex=active===t.id?0:-1;const label=document.createElement('span');label.textContent=t.label;button.append(label);if(t.capacity){const badge=document.createElement('span');badge.className='badge';const rows=rowList(data,t.id),now=Date.now();badge.textContent=rows.filter(r=>r.use_status==='aktiv'&&parseTime(r.start_utc)<=now&&(!r.end_utc||parseTime(r.end_utc)>now)).length+' / '+capacity(t,data.hubs[0]);button.append(badge);}button.addEventListener('click',()=>selectTab(t.id));button.addEventListener('keydown',event=>{if(['ArrowDown','ArrowUp','ArrowRight','ArrowLeft','Home','End'].includes(event.key)){event.preventDefault();const index=tabInfo.findIndex(x=>x.id===active);const next=event.key==='Home'?0:event.key==='End'?tabInfo.length-1:(index+(['ArrowDown','ArrowRight'].includes(event.key)?1:-1)+tabInfo.length)%tabInfo.length;selectTab(tabInfo[next].id);document.getElementById('tab-'+active).focus();}});root.append(button);}}
+function recordLabel(row,key){return key==='hubs'?row.name+' · '+row.model:key==='mappings'?row.variable+' · '+(row.api_field||msg().mappingOpen):row.sensor_id+' · '+msg().channelWord+' '+row.channel+' · '+row.site_id;}
+function renderFooter(){
+ const footer=document.getElementById('sources');footer.replaceChildren();
+ footer.append(document.createTextNode(msg().footerPrefix));
+ for(const source of schema.sources){const a=document.createElement('a');a.textContent=source.title;a.href=source.url;a.target='_blank';a.rel='noopener';footer.append(a,document.createTextNode(' · '));}
+ footer.append(document.createTextNode(msg().footerSuffix));
+}
+function applyStaticLanguage(){
+ const t=msg();
+ document.documentElement.lang=uiLang;
+ document.title=t.pageTitle;
+ for(const node of document.querySelectorAll('[data-i18n]')){
+  const key=node.dataset.i18n;
+  if(typeof t[key]==='string')node.textContent=t[key];
+ }
+ for(const node of document.querySelectorAll('[data-i18n-html]')){
+  const key=node.dataset.i18nHtml;
+  if(typeof t[key]==='string')node.innerHTML=t[key];
+ }
+ const dash=document.getElementById('dashboard-link');
+ if(dash)dash.textContent=t.dashboardLink;
+ const imp=document.getElementById('import');
+ if(imp)imp.setAttribute('aria-label',t.importAria);
+ document.getElementById('lang-de').setAttribute('aria-pressed',String(uiLang==='de'));
+ document.getElementById('lang-en').setAttribute('aria-pressed',String(uiLang==='en'));
+ renderFooter();
+}
+function renderTabs(){const root=document.getElementById('tabs');root.replaceChildren();for(const t of tabInfo){const button=document.createElement('button');button.id='tab-'+t.id;button.setAttribute('role','tab');button.setAttribute('aria-controls','panel');button.setAttribute('aria-selected',active===t.id);button.tabIndex=active===t.id?0:-1;const label=document.createElement('span');label.textContent=loc(t,'label');button.append(label);if(t.capacity){const badge=document.createElement('span');badge.className='badge';const rows=rowList(data,t.id),now=Date.now();badge.textContent=rows.filter(r=>r.use_status==='aktiv'&&parseTime(r.start_utc)<=now&&(!r.end_utc||parseTime(r.end_utc)>now)).length+' / '+capacity(t,data.hubs[0]);button.append(badge);}button.addEventListener('click',()=>selectTab(t.id));button.addEventListener('keydown',event=>{if(['ArrowDown','ArrowUp','ArrowRight','ArrowLeft','Home','End'].includes(event.key)){event.preventDefault();const index=tabInfo.findIndex(x=>x.id===active);const next=event.key==='Home'?0:event.key==='End'?tabInfo.length-1:(index+(['ArrowDown','ArrowRight'].includes(event.key)?1:-1)+tabInfo.length)%tabInfo.length;selectTab(tabInfo[next].id);document.getElementById('tab-'+active).focus();}});root.append(button);}}
 function toggleHelp(button){
  const panel=document.getElementById(button.getAttribute('aria-controls'));
  panel.hidden=!panel.hidden;
@@ -118,7 +384,7 @@ function stationName(id,fallback){
  return stationDrafts.get(id)?.data.hubs[0]?.name||fallback;
 }
 function renderStationPicker(){
- stationPicker.replaceChildren(new Option('Weitere Installation / ohne Vorgabe',''));
+ stationPicker.replaceChildren(new Option(msg().otherStation,''));
  for(const item of schema.stations)stationPicker.add(new Option(stationName(item.id,item.name),item.id));
  stationPicker.value=currentStation;
 }
@@ -127,7 +393,7 @@ function saveStationDraft(){
 }
 stationPicker.addEventListener('change',()=>{
  const next=stationPicker.value;
- if(draftDirty&&!confirm('Offene Formulareingaben für diese Station verwerfen?')){
+ if(draftDirty&&!confirm(msg().confirmDiscardStation)){
   stationPicker.value=currentStation;
   return;
  }
@@ -150,22 +416,23 @@ function fieldOptions(field,group){
   }
   return [...sensors].map(([id,model])=>[id,id+' · '+model]);
  }
- if(field.type==='select')return Object.entries(field.options);
+ if(field.type==='select')return Object.entries(loc(field,'options')||field.options);
  if(field.type==='hub')return data.hubs.map(hub=>[hub.hub_id,hub.name]);
  if(field.type==='deployment')return schema.groups.flatMap(group=>data.deployments[group.id].map(
-  d=>[d.deployment_id,group.label+' · '+d.sensor_id+' · '+d.site_id+' · '+d.start_utc+' bis '+(d.end_utc||'offen')]));
+  d=>[d.deployment_id,loc(group,'label')+' · '+d.sensor_id+' · '+d.site_id+' · '+d.start_utc+msg().rangeConnector+(d.end_utc||msg().openWord)]));
  return null;
 }
 function modelReference(value){
  return Object.hasOwn(schema.model_references,value)?schema.model_references[value]:null;
 }
 function renderModelCatalog(){
+ const t=msg();
  const catalog=document.getElementById('device-catalog'),cards=document.getElementById('device-cards');
  const models=active==='hubs'?schema.hub_models:schema.groups.find(group=>group.id===active)?.model_choices;
  catalog.hidden=!models?.length;
  cards.replaceChildren();
  if(!models)return;
- document.getElementById('catalog-title').textContent=active==='hubs'?'Hub- und Konsolenmodelle':'Sensormodelle dieser Gruppe';
+ document.getElementById('catalog-title').textContent=active==='hubs'?t.catalogHub:t.catalogSensor;
  for(const model of models){
   const source=modelReference(model);
   const card=document.createElement('article');
@@ -176,7 +443,7 @@ function renderModelCatalog(){
    photo.href=source.product;
    photo.target='_blank';
    photo.rel='noopener noreferrer';
-   photo.setAttribute('aria-label','Herstellerfoto und Produktseite für '+(source.image_model||model));
+   photo.setAttribute('aria-label',t.photoAria(source.image_model||model));
    image.src=source.image;
    image.alt='';
    image.loading='lazy';
@@ -209,15 +476,15 @@ function renderModelCatalog(){
     product.href=source.product;
     product.target='_blank';
     product.rel='noopener noreferrer';
-    product.textContent='Produktseite und Fotos';
+    product.textContent=t.productPage;
     info.append(product);
    }
   }
   const choose=document.createElement('button');
   choose.type='button';
   choose.className='device-choose';
-  choose.textContent='Übernehmen';
-  choose.setAttribute('aria-label',model+' als Modell übernehmen');
+  choose.textContent=t.chooseModel;
+  choose.setAttribute('aria-label',t.chooseModelAria(model));
   choose.addEventListener('click',()=>{
    fieldControls.get('model').set(model);
    draftDirty=true;
@@ -229,19 +496,20 @@ function renderModelCatalog(){
  }
 }
 function renderField(field,group){
+ const t=msg(),fLabel=loc(field,'label'),fHelp=loc(field,'help');
  const box=document.createElement('div'),heading=document.createElement('div');
  const label=document.createElement('label'),helpButton=document.createElement('button'),help=document.createElement('p');
  heading.className='field-heading';
  label.htmlFor=field.name;
- label.textContent=field.label+(field.required?' *':'');
+ label.textContent=fLabel+(field.required?' *':'');
  help.id=field.name+'-help';
  help.className='help field-help';
  help.hidden=true;
- help.textContent=field.help;
+ help.textContent=fHelp;
  helpButton.type='button';
  helpButton.className='help-toggle';
- helpButton.textContent='Hilfe';
- helpButton.setAttribute('aria-label','Hilfe: '+field.label);
+ helpButton.textContent=t.helpBtn;
+ helpButton.setAttribute('aria-label',t.helpAria(fLabel));
  helpButton.setAttribute('aria-controls',help.id);
  helpButton.setAttribute('aria-expanded','false');
  helpButton.addEventListener('click',()=>toggleHelp(helpButton));
@@ -253,7 +521,7 @@ function renderField(field,group){
  el.setAttribute('aria-describedby',help.id);
  box.append(heading,el);
  if(choices){
-  el.add(new Option('Bitte auswählen',''));
+  el.add(new Option(t.pleaseSelect,''));
   for(const [value,title] of choices)el.add(new Option(title,value));
  }else if(field.type!=='multiline'){
   el.type=['number','integer'].includes(field.type)?'number':'text';
@@ -265,7 +533,7 @@ function renderField(field,group){
    if(field.name==='channel')el.max=capacity(group,data.hubs[0]);
   }
  }
- const customLabels={model:'Anderes Modell',sensor_id:'Neue Sensor-ID',hub_station_id:'Andere Stations-ID'};
+ const customLabels=t.customLabels;
  let custom,customBox;
  if(Object.hasOwn(customLabels,field.name)){
   const customLabel=document.createElement('label');
@@ -278,10 +546,10 @@ function renderField(field,group){
   custom.setAttribute('aria-describedby',help.id);
   const customHeading=document.createElement('div'),customHelp=helpButton.cloneNode(true);
   customHeading.className='field-heading';
-  customHelp.setAttribute('aria-label','Hilfe: '+customLabels[field.name]);
+  customHelp.setAttribute('aria-label',t.helpAria(customLabels[field.name]));
   customHelp.addEventListener('click',()=>toggleHelp(customHelp));
   customLabel.htmlFor=custom.id;
-  customLabel.textContent=customLabels[field.name]+' eingeben';
+  customLabel.textContent=t.customEnter(customLabels[field.name]);
   customHeading.append(customLabel,customHelp);
   el.add(new Option(customLabels[field.name]+' …',customOption));
   customBox.append(customHeading,custom);
@@ -317,7 +585,7 @@ function renderField(field,group){
     if(model){
      reference.hidden=false;
      reference.href='https://shop.ecowitt.com/collections/wifi-sensor/';
-     reference.textContent='Ecowitt-Sensorkatalog';
+     reference.textContent=msg().catalogFallback;
     }
    }
   }
@@ -336,6 +604,7 @@ function renderField(field,group){
  return box;
 }
 function updateActions(){
+ const t=msg();
  document.getElementById('rename').hidden=editing===null||active!=='hubs'||Boolean(operation);
  const deployment=isDeployment()?rowList(data,active)[editing]:null;
  for(const id of ['move','replace']){
@@ -343,8 +612,8 @@ function updateActions(){
    !(active==='hubs'||(deployment&&deployment.use_status==='aktiv'&&!deployment.end_utc));
  }
  document.getElementById('remove').hidden=editing===null||Boolean(operation);
- document.getElementById('save').textContent=operation?(isDeployment()?'Folgeeinsatz übernehmen':'Änderung protokollieren'):
-  editing===null?'Eintrag übernehmen':'Änderungen übernehmen';
+ document.getElementById('save').textContent=operation?(isDeployment()?t.saveFollowUp:t.saveLogChange):
+  editing===null?t.saveNew:t.saveEdit;
 }
 function renderForm(){
  const root=document.getElementById('fields');
@@ -352,15 +621,16 @@ function renderForm(){
  fieldControls.clear();
  const sections=new Map(),group=schema.groups.find(g=>g.id===active);
  for(const field of fieldList(active)){
-  if(!sections.has(field.section)){
+  const secLabel=loc(field,'section');
+  if(!sections.has(secLabel)){
    const section=document.createElement('fieldset'),legend=document.createElement('legend'),fields=document.createElement('div');
-   legend.textContent=field.section;
+   legend.textContent=secLabel;
    fields.className='fields';
    section.append(legend,fields);
    root.append(section);
-   sections.set(field.section,fields);
+   sections.set(secLabel,fields);
   }
-  sections.get(field.section).append(renderField(field,group));
+  sections.get(secLabel).append(renderField(field,group));
  }
  editing=null;
  operation=null;
@@ -382,24 +652,24 @@ function loadRecord(row){
  for(const [name,value] of Object.entries(row))fieldControls.get(name).set(value);
 }
 function renderList(){
- const list=document.getElementById('records');
+ const t=msg(),list=document.getElementById('records');
  list.replaceChildren();
  const rows=rowList(data,active);
- document.getElementById('list-title').textContent='Erfasste Einträge · '+rows.length;
- document.getElementById('storage-state').textContent=exportDirty?'Änderungen im Fenster – JSON herunterladen.':'Dateiablage nach jedem Download prüfen.';
+ document.getElementById('list-title').textContent=t.listTitle(rows.length);
+ document.getElementById('storage-state').textContent=exportDirty?t.storageDirty:t.storageClean;
  rows.forEach((row,i)=>{
   const li=document.createElement('li'),button=document.createElement('button'),small=document.createElement('small');
   button.textContent=recordLabel(row,active);
   small.textContent=row.deployment_id||row.hub_id||row.mapping_id;
-  if(isDeployment())small.textContent+=' · '+row.start_utc+' bis '+(row.end_utc||'offen');
+  if(isDeployment())small.textContent+=' · '+row.start_utc+t.rangeConnector+(row.end_utc||t.openWord);
   button.append(small);
   button.addEventListener('click',()=>{
-   if(draftDirty&&!confirm('Offene Formulareingaben verwerfen?'))return;
+   if(draftDirty&&!confirm(msg().confirmDiscard))return;
    renderForm();
    loadRecord(row);
    editing=i;
    updateActions();
-   message('Eintrag zur Bearbeitung geladen.');
+   message(msg().loadedForEdit);
   });
   li.append(button);
   const source=modelReference(row.model);
@@ -416,7 +686,8 @@ function renderList(){
  });
 }
 function prepareChange(kind){
- if(draftDirty&&!confirm('Offene Formulareingaben verwerfen?'))return;
+ const t=msg();
+ if(draftDirty&&!confirm(t.confirmDiscard))return;
  const index=editing,prior=rowList(data,active)[index];
  if(!prior)return;
  const row={...prior};
@@ -427,20 +698,20 @@ function prepareChange(kind){
   if(kind==='move'){
    Object.assign(row,{site_id:'',longitude:'',latitude:'',position_method:'',accuracy_m:'',
     height_m:'',depth_m:'',shield:'',orientation_deg:'',photo:''});
-   note.textContent='Trage die neue Einsatz-ID, den neuen Messort und den tatsächlichen Beginn ein. Zu diesem Zeitpunkt endet der bisherige Einsatz.';
+   note.textContent=t.noteMoveDep;
   }else{
    Object.assign(row,{sensor_id:'',model:'',sensor_code:'',radio_id:'',code_photo:'',photo:''});
-   note.textContent='Wähle den Ersatzsensor oder gib seine neue Sensor-ID ein. Ergänze Einsatz-ID und Wechselzeit. Die Zuordnung wird für den Folgeeinsatz geprüft.';
+   note.textContent=t.noteReplaceDep;
   }
  }else{
   row.installed_utc='';
   row.photo='';
   if(kind==='move'){
    Object.assign(row,{longitude:'',latitude:'',location:''});
-   note.textContent='Trage den neuen Hubstandort und die tatsächliche Wechselzeit unter „Aufgestellt seit“ ein.';
+   note.textContent=t.noteMoveHub;
   }else{
    Object.assign(row,{model:'',firmware:'',capacity_checked:'offen'});
-   note.textContent='Gib Modell, Firmware und die Wechselzeit unter „Aufgestellt seit“ ein. Die bisherigen aktiven Kanalbelegungen enden zum Wechsel. Lege neue Belegungen nach der Prüfung am neuen Empfänger an.';
+   note.textContent=t.noteReplaceHub;
   }
  }
  renderForm();
@@ -454,20 +725,20 @@ function prepareChange(kind){
  document.getElementById(isDeployment()?'start_utc':'installed_utc').focus();
 }
 function applyChange(next,row){
- const rows=rowList(next,active);
+ const t=msg(),rows=rowList(next,active);
  const previous=rows[editing];
  if(isDeployment()){
   if(operation==='replace'&&row.sensor_id===previous.sensor_id){
-   throw Error('Ein Ersatzsensor braucht eine andere physische Sensor-ID.');
+   throw Error(t.errReplaceSensor);
   }
   if(operation==='move'&&row.sensor_id!==previous.sensor_id){
-   throw Error('Beim Versetzen dieselbe Sensor-ID beibehalten. Für ein anderes Gerät „Austauschen“ wählen.');
+   throw Error(t.errMoveSensor);
   }
   rows[editing]={...previous,end_utc:row.start_utc};
   rows.push(row);
  }else{
   if(parseTime(row.installed_utc)<=parseTime(previous.installed_utc)){
-   throw Error('Die Wechselzeit muss nach dem bisherigen Aufstellungszeitpunkt liegen.');
+   throw Error(t.errHubTime);
   }
   if(operation==='replace'){
    const cutoff=parseTime(row.installed_utc);
@@ -475,7 +746,7 @@ function applyChange(next,row){
     for(const deployment of deployments){
      if(deployment.use_status!=='aktiv'||(deployment.end_utc&&parseTime(deployment.end_utc)<=cutoff))continue;
      if(parseTime(deployment.start_utc)>=cutoff){
-      throw Error('Ein bereits eingetragener Einsatz beginnt nach oder genau zur Wechselzeit. Prüfe diesen Einsatz vor dem Hub-Austausch.');
+      throw Error(t.errHubAfterDep);
      }
      deployment.end_utc=row.installed_utc;
     }
@@ -489,7 +760,38 @@ function applyChange(next,row){
    notes:[row.notes,history].filter(Boolean).join('\n')};
  }
 }
-function selectTab(key){if(draftDirty&&!confirm('Offene Formulareingaben verwerfen?'))return;active=key;renderTabs();renderForm();renderList();renderModelCatalog();document.getElementById('hub-first').hidden=active==='hubs'||data.hubs.length>0;const t=tabInfo.find(t=>t.id===key);document.getElementById('title').textContent=t.label;document.getElementById('description').textContent=t.capacity?'Bis '+capacity(t,data.hubs[0])+' Datenkanäle pro Hub · '+t.models+'. '+t.quantities+'.':key==='hubs'?schema.capacity_reference:'Eine oder mehrere Messgrößen je Sensorbelegung. Bestätigte Cloud-Felder benötigen einen Nachweis.';document.getElementById('panel').setAttribute('aria-labelledby','tab-'+key);message('');}
+function renderTabHeader(key){
+ const t=tabInfo.find(item=>item.id===key);
+ document.getElementById('title').textContent=loc(t,'label');
+ document.getElementById('description').textContent=t.capacity?msg().groupDesc(capacity(t,data.hubs[0]),t.models,loc(t,'quantities')):key==='hubs'?loc(schema,'capacity_reference'):msg().mappingsDesc;
+ document.getElementById('panel').setAttribute('aria-labelledby','tab-'+key);
+}
+function selectTab(key){if(draftDirty&&!confirm(msg().confirmDiscard))return;active=key;renderTabs();renderForm();renderList();renderModelCatalog();document.getElementById('hub-first').hidden=active==='hubs'||data.hubs.length>0;renderTabHeader(key);message('');}
+function switchLanguage(next){
+ if(next===uiLang)return;
+ const snapshot=Object.fromEntries([...fieldControls].map(([name,control])=>[name,control.get()]));
+ const prevEditing=editing,prevOp=operation,prevDirty=draftDirty;
+ uiLang=next;
+ try{localStorage.setItem('ecowitt_lang',uiLang);}catch{}
+ applyStaticLanguage();
+ renderStationPicker();
+ renderTabs();
+ renderForm();
+ for(const [name,val] of Object.entries(snapshot))if(fieldControls.has(name))fieldControls.get(name).set(val);
+ editing=prevEditing;operation=prevOp;draftDirty=prevDirty;
+ if(operation){
+  const t=msg(),note=document.getElementById('operation-note');
+  note.textContent=isDeployment()?(operation==='move'?t.noteMoveDep:t.noteReplaceDep):(operation==='move'?t.noteMoveHub:t.noteReplaceHub);
+  note.hidden=false;
+ }
+ updateActions();
+ renderList();
+ renderModelCatalog();
+ renderTabHeader(active);
+}
+for(const btn of [document.getElementById('lang-de'),document.getElementById('lang-en')]){
+ btn.addEventListener('click',()=>switchLanguage(btn.dataset.lang));
+}
 form.addEventListener('input',()=>{draftDirty=true;});
 form.addEventListener('submit',event=>{
  event.preventDefault();
@@ -498,7 +800,7 @@ form.addEventListener('submit',event=>{
   const row=Object.fromEntries([...fieldControls].map(([name,control])=>[name,control.get()]));
   const rows=rowList(next,active);
   if(active==='hubs'&&currentStation&&row.hub_station_id!==currentStation){
-   throw Error('Die Stations-ID muss zur Station im Auswahlfeld oben passen.');
+   throw Error(msg().errStationMatch);
   }
   if(operation)applyChange(next,row);
   else if(editing===null)rows.push(row);
@@ -509,20 +811,20 @@ form.addEventListener('submit',event=>{
   renderList();
   renderTabs();
   renderStationPicker();
-  message('Eintrag übernommen. Den vollständigen Stationsstand als JSON herunterladen.');
+  message(msg().savedMsg);
  }catch(error){message(error.message,true);}
 });
 document.getElementById('rename').addEventListener('click',()=>{
  document.getElementById('name').focus();
  document.getElementById('name').select();
- message('Ändere den Installationsnamen und übernimm den Eintrag.');
+ message(msg().renameMsg);
 });
 document.getElementById('move').addEventListener('click',()=>prepareChange('move'));
 document.getElementById('replace').addEventListener('click',()=>prepareChange('replace'));
-document.getElementById('new').addEventListener('click',()=>{if(!draftDirty||confirm('Offene Formulareingaben verwerfen?')){renderForm();message('Neuer leerer Eintrag.');}});
-document.getElementById('remove').addEventListener('click',()=>{if(editing===null||!confirm('Eintrag aus diesem geöffneten Stand entfernen?'))return;try{const next=JSON.parse(JSON.stringify(data));rowList(next,active).splice(editing,1);data=validate(next);exportDirty=true;renderForm();renderList();renderTabs();renderStationPicker();message('Eintrag entfernt.');}catch(error){message(error.message,true);}});
+document.getElementById('new').addEventListener('click',()=>{if(!draftDirty||confirm(msg().confirmDiscard)){renderForm();message(msg().newMsg);}});
+document.getElementById('remove').addEventListener('click',()=>{if(editing===null||!confirm(msg().confirmRemove))return;try{const next=JSON.parse(JSON.stringify(data));rowList(next,active).splice(editing,1);data=validate(next);exportDirty=true;renderForm();renderList();renderTabs();renderStationPicker();message(msg().removedMsg);}catch(error){message(error.message,true);}});
 document.getElementById('download').addEventListener('click',()=>{
- if(draftDirty){message('Offene Formulareingaben zuerst übernehmen oder über „Neuer Eintrag“ verwerfen.',true);return;}
+ if(draftDirty){message(msg().downloadBlocked,true);return;}
  const filename=data.hubs[0]?.hub_station_id||currentStation;
  const url=URL.createObjectURL(new Blob([JSON.stringify(validate(data),null,2)+'\n'],{type:'application/json;charset=utf-8'}));
  const link=document.createElement('a');
@@ -532,7 +834,7 @@ document.getElementById('download').addEventListener('click',()=>{
  setTimeout(()=>URL.revokeObjectURL(url),1000);
  exportDirty=false;
  renderList();
- message('JSON-Download angestoßen. Gespeicherte Datei prüfen; Bilddateien zusätzlich ablegen.');
+ message(msg().downloadStarted);
 });
 document.getElementById('import').addEventListener('change',async event=>{
  const input=event.target,file=input.files[0];
@@ -542,23 +844,23 @@ document.getElementById('import').addEventListener('change',async event=>{
   const id=next.hubs[0]?.hub_station_id;
   const target=schema.stations.some(item=>item.id===id)?id:'';
   const replacesUnsaved=target===currentStation?exportDirty:stationDrafts.get(target)?.exportDirty;
-  if((draftDirty||replacesUnsaved)&&!confirm('Offene Änderungen verwerfen und die gewählte Datei öffnen?'))return;
+  if((draftDirty||replacesUnsaved)&&!confirm(msg().confirmImport))return;
   saveStationDraft();
   currentStation=target;
   data=next;draftDirty=false;exportDirty=false;
   selectTab('hubs');
   renderStationPicker();
-  message('Vollständiger Installationsstand geladen.');
+  message(msg().importedMsg);
  }catch(error){message(error.message,true);}
  finally{input.value='';}
 });
 window.addEventListener('beforeunload',event=>{if(draftDirty||exportDirty||[...stationDrafts].some(([id,state])=>id!==currentStation&&state.exportDirty)){event.preventDefault();event.returnValue='';}});
-const footer=document.getElementById('sources');footer.append(document.createTextNode('Kapazitätsreferenz · geprüft am 04.12.2026 · '));for(const source of schema.sources){const a=document.createElement('a');a.textContent=source.title;a.href=source.url;a.target='_blank';a.rel='noopener';footer.append(a,document.createTextNode(' · '));}footer.append(document.createTextNode('Keine Live-Prüfung. Keine Steuerfunktionen.'));
 for(const id of ['station-picker-help','import-help']){
  document.querySelector('[aria-controls="'+id+'"]').addEventListener('click',event=>toggleHelp(event.currentTarget));
 }
 document.getElementById('go-hub').addEventListener('click',()=>selectTab('hubs'));
 
+applyStaticLanguage();
 renderStationPicker();
 selectTab('hubs');
 </script></body></html>

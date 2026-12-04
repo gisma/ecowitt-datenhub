@@ -7,6 +7,13 @@ await wait(()=>document.querySelectorAll('#overview button').length>0&&document.
 check(document.querySelectorAll('#overview button').length===15,'Alle synthetischen Messreihen als Kacheln');
 check(document.documentElement.scrollWidth<=innerWidth,'Kein horizontaler Seitenüberlauf');
 check(document.getElementById('collection').textContent==='Ohne gemeldete Abruffehler','Abrufstatus');
+document.getElementById('lang-en').click();
+check(document.documentElement.lang==='en'&&document.getElementById('collection').textContent==='No reported collection errors','EN language switch');
+const tzSel=document.getElementById('timezone');tzSel.value='local';tzSel.dispatchEvent(new Event('change'));
+check(document.getElementById('time-col-header').textContent==='Timestamp (Local)','Local timezone switch');
+tzSel.value='utc';tzSel.dispatchEvent(new Event('change'));
+document.getElementById('lang-de').click();
+check(document.documentElement.lang==='de'&&document.getElementById('time-col-header').textContent==='Zeitpunkt (UTC)','DE + UTC restore');
 const select=document.getElementById('series');select.selectedIndex=3;select.dispatchEvent(new Event('change'));
 await wait(()=>document.querySelector('#chart svg')&&document.getElementById('count').textContent==='144');
 check(document.getElementById('rows').children.length===50,'Messwerttabelle begrenzt');

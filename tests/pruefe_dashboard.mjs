@@ -16,4 +16,12 @@ const simplified=api.simplify(dense);assert(simplified.length<1300);assert(simpl
 assert(api.csvCell('=HYPERLINK("synthetisch")').startsWith('"\''));assert.equal(api.csvCell('-2'),'"-2"');
 const csv=api.makeCsv(selected,'SYNTHETISCHE-STATION','SYNTHETISCHE-REIHE','SYNTHETISCHE-VERSION');
 assert(csv.includes('public_version'));assert(csv.includes('SYNTHETISCHE-VERSION'));assert(!csv.includes('source_sha256'));assert.equal(csv.split('\r\n').length,6);
-console.log('Dashboard: Nullwerte, Einheiten- und Auflösungstrennung, Datumsfilter, Lücken, Verdichtung und CSV-Herkunft mit synthetischen Daten geprüft.');
+// i18n dictionary parity and timezone formatting checks
+assert.deepEqual(Object.keys(api.TRANSLATIONS.de).sort(), Object.keys(api.TRANSLATIONS.en).sort());
+assert.equal(api.detectLanguage('?lang=en','de'),'en');
+assert.equal(api.detectLanguage('','en'),'en');
+assert.equal(api.detectLanguage('',''),'de');
+assert(api.formatDisplayTime('2026-12-03T12:00:00Z','de','utc').endsWith(' UTC'));
+assert(api.formatDisplayTime('2026-12-03T12:00:00Z','en','utc').endsWith(' UTC'));
+assert.notEqual(api.formatDisplayTime('2026-12-03T12:00:00Z','en','local'),'—');
+console.log('Dashboard: zero values, unit/cycle separation, date filters, gaps, downsampling, CSV provenance, DE/EN i18n, and UTC/local time formatting verified with synthetic data.');
