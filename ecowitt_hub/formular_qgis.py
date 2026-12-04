@@ -89,8 +89,10 @@ def create_project(destination):
                 maximum = groups[table]['capacity'] if name == 'channel' else f.get('max')
                 if maximum is not None:
                     if name == 'channel' and table == 'soil':
-                        hub_model = f'''upper(trim(attribute(get_feature('{layers['hubs'].id()}', 'hub_id', "hub_id"), 'model')))'''
-                        rules.append(f'"channel" <= CASE WHEN {hub_model} = \'GW1000\' THEN 8 ELSE {maximum} END')
+                        hub = f"""get_feature('{layers['hubs'].id()}', 'hub_id', "hub_id")"""
+                        hub_model = f"upper(trim(attribute({hub}, 'model')))"
+                        historical = f"""coalesce(to_datetime("end_utc") <= to_datetime(attribute({hub}, 'installed_utc')), false)"""
+                        rules.append(f'''"channel" <= CASE WHEN {hub_model} = 'GW1000' AND NOT ({historical}) THEN 8 ELSE {maximum} END''')
                     else:
                         rules.append(f'"{name}" <= {maximum}')
             if name in ('longitude', 'latitude'):

@@ -117,15 +117,18 @@ def validate(value):
                 raise FormularError('Sensorbelegung verweist auf eine fehlende Hub-Installation.')
             if row['deployment_id'] in deployments:
                 raise FormularError('Einsatz-ID muss über alle Gruppen eindeutig sein.')
+            start = timestamp(row['start_utc'])
+            end = timestamp(row['end_utc']) if row['end_utc'] else None
+            hub = hubs[row['hub_id']]
+            historical = end is not None and end <= timestamp(hub['installed_utc'])
+            maximum = group['capacity'] if historical else group_capacity(group, hub)
             channel = int(float(row['channel']))
-            if channel > group_capacity(group, hubs[row['hub_id']]):
+            if channel > maximum:
                 raise FormularError(f'{group["label"]}: Kanal überschreitet die dokumentierte Gruppenkapazität.')
             if row['height_m'] and row['depth_m']:
                 raise FormularError('Höhe und Bodentiefe nicht gleichzeitig befüllen.')
             if row['assignment_status'] == 'bestaetigt' and not all(row[name] for name in ('radio_id', 'assignment_method', 'assignment_note')):
                 raise FormularError('Bestätigte Geräte-/Kanalzuordnung benötigt Funk-ID, Prüfmethode und Beleg.')
-            start = timestamp(row['start_utc'])
-            end = timestamp(row['end_utc']) if row['end_utc'] else None
             if end and end <= start:
                 raise FormularError('Einsatzende muss nach dem Beginn liegen.')
             key = (row['hub_id'], group['id'], channel)
@@ -162,8 +165,18 @@ def load(path):
 
 
 def web_html():
-    definition = json.dumps(schema(), ensure_ascii=False).replace('<', '\\u003c')
-    return (RESOURCES / 'formular.html').read_text(encoding='utf-8').replace('__FORMULAR_SCHEMA__', definition)
+    definition = schema()
+    station_config = REPO / 'config' / 'stations.json'
+    if station_config.is_file():
+        public = json.loads(station_config.read_text(encoding='utf-8-sig'))
+        definition['stations'] = [
+            {'id': row['id'], 'name': row['name']}
+            for row in public['stations'] if row.get('enabled', True)
+        ]
+    else:
+        definition['stations'] = []
+    embedded = json.dumps(definition, ensure_ascii=False).replace('<', '\\u003c')
+    return (RESOURCES / 'formular.html').read_text(encoding='utf-8').replace('__FORMULAR_SCHEMA__', embedded)
 
 
 def outside_repo(path):

@@ -5,6 +5,8 @@ import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const definition=JSON.parse(fs.readFileSync(root+'ecowitt_hub/formular_schema.json','utf8'));
+definition.stations=JSON.parse(fs.readFileSync(root+'config/stations.json','utf8')).stations
+  .filter(station=>station.enabled!==false).map(({id,name})=>({id,name}));
 const template=fs.readFileSync(root+'ecowitt_hub/formular.html','utf8');
 const script=template.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 const context={document:{getElementById:()=>({textContent:JSON.stringify(definition)})}};
@@ -16,6 +18,10 @@ fixture.hubs.push({...blank(definition.hub_fields),hub_id:'SYNTHETISCH-HUB',name
 for(const g of definition.groups)for(let channel=1;channel<=g.capacity;channel++)fixture.deployments[g.id].push({...blank(definition.deployment_fields),deployment_id:'SYNTHETISCH-'+g.id+'-'+channel,hub_id:'SYNTHETISCH-HUB',sensor_id:'SYNTHETISCH-GERAET-'+g.id+'-'+channel,model:'SYNTHETISCH',channel:String(channel),assignment_status:'offen',use_status:'aktiv',longitude:'8.001',latitude:'50.001',site_id:'SYNTHETISCH-MESSORT',site_status:'provisorisch',position_method:'Synthetischer Prüfpunkt',start_utc:'2026-01-01T00:00:00Z',observer:'SYNTHETISCH',notes:'Keine reale Sensorbelegung.'});
 fixture.mappings.push({...blank(definition.mapping_fields),mapping_id:'SYNTHETISCH-MAPPING',deployment_id:'SYNTHETISCH-soil-16',variable:'synthetic_quantity',unit:'synthetic_unit',verification:'offen',time_support:'unbekannt'});
 const {validate,parseTime}=context.api;
+for(const model of [...definition.hub_models,...definition.groups.flatMap(group=>group.model_choices)]){
+  assert.match(definition.model_references[model].url,/^https:\/\//);
+}
+
 assert.equal(validate(fixture).deployments.soil.length,16);
 const excessive=structuredClone(fixture);excessive.deployments.soil[15].channel='17';assert.throws(()=>validate(excessive));
 const overlap=structuredClone(fixture);overlap.deployments.soil[15].channel='1';assert.throws(()=>validate(overlap));
@@ -32,18 +38,61 @@ const check=(condition,label)=>{if(!condition)throw Error(label);checks++;};
 try{
 const synthetic=${JSON.stringify(fixture).replaceAll('<','\\u003c')};
 check(document.querySelectorAll('[role=tab]').length===20,'20 Tabs');
-const fill=row=>{for(const [name,value]of Object.entries(row))form.elements[name].value=value;};
+const fill=row=>{for(const [name,value]of Object.entries(row))fieldControls.get(name).set(value);};
+const firstStation=schema.stations[0],picker=document.getElementById('station-picker');
+picker.value=firstStation.id;picker.dispatchEvent(new Event('change'));
+check(form.elements.name.value===firstStation.name&&form.elements.hub_station_id.value===firstStation.id,'Konfigurierte Station vorausgefüllt');
+check(form.elements.longitude.value===''&&form.elements.model.value==='','Keine Standorte oder Modelle vorausgefüllt');
+fill({...synthetic.hubs[0],name:'Synthetischer Stationsentwurf',hub_station_id:firstStation.id});
+form.requestSubmit();
+check(picker.selectedOptions[0].textContent==='Synthetischer Stationsentwurf','Anzeigename in Stationsauswahl aktualisiert');
+picker.value=schema.stations[1].id;picker.dispatchEvent(new Event('change'));
+check(!data.hubs.length&&form.elements.hub_station_id.value===schema.stations[1].id,'Stationsentwürfe getrennt');
+picker.value=firstStation.id;picker.dispatchEvent(new Event('change'));
+check(data.hubs[0].name==='Synthetischer Stationsentwurf','Stationsentwurf nach Wechsel wiederhergestellt');
+picker.value='';picker.dispatchEvent(new Event('change'));
+const help=document.querySelector('[aria-controls="model-help"]');
+help.click();check(!document.getElementById('model-help').hidden&&help.getAttribute('aria-expanded')==='true','Feldhilfe öffnen');
+help.click();check(document.getElementById('model-help').hidden&&!draftDirty,'Feldhilfe schließt ohne Eingabeänderung');
+fieldControls.get('model').set('GW3000');
+check(form.elements.model.tagName==='SELECT'&&document.querySelector('.model-reference').href.includes('GW3000Manual.pdf'),'Technischer Link zum gewählten Hub');
 fill(synthetic.hubs[0]);form.requestSubmit();check(data.hubs.length===1,'Hub über Formular erfassen');
-selectTab('soil');fill(synthetic.deployments.soil[15]);form.requestSubmit();check(data.deployments.soil.length===1,'Bodenkanal 16 erfassen');
+selectTab('soil');fill(synthetic.deployments.soil[15]);
+fieldControls.get('model').set('WH52');
+check(form.elements.model.tagName==='SELECT'&&[...form.elements.model.options].some(option=>option.value==='WN51'),'Ecowitt- und Fine-Offset-Modelle in der Bodenauswahl');
+check([...document.querySelectorAll('.model-reference')].some(link=>link.href.includes('WH52UserManual.pdf')&&!link.hidden),'Technischer Link zum ausgewählten Sensor');
+form.requestSubmit();check(data.deployments.soil.length===1,'Bodenkanal 16 erfassen');
 check(data.deployments.soil[0].longitude!==data.hubs[0].longitude,'Eigener Sensorstandort');
 selectTab('mappings');fill(synthetic.mappings[0]);form.requestSubmit();check(data.mappings.length===1,'Messgröße verknüpfen');
 selectTab('soil');document.querySelector('#records button').click();form.elements.longitude.value='8.123';form.requestSubmit();check(data.deployments.soil[0].longitude==='8.123','Vorhandenen Einsatz bearbeiten');
 fill({...synthetic.deployments.soil[15],deployment_id:'SYNTHETISCH-DOPPELT'});form.requestSubmit();check(data.deployments.soil.length===1&&document.getElementById('message').classList.contains('error'),'Mehrfachbelegung abweisen');
 renderForm();form.elements.channel.value='17';check(form.elements.channel.validity.rangeOverflow,'Native Kanalgrenze');renderForm();
+document.querySelector('#records button').click();
+document.getElementById('move').click();
+check(fieldControls.get('sensor_id').get()===synthetic.deployments.soil[15].sensor_id&&fieldControls.get('longitude').get()==='','Versetzen behält Sensor, fordert aber neuen Messort an');
+fill({...synthetic.deployments.soil[15],deployment_id:'SYNTHETISCH-VERSETZT',model:'WH52',
+      longitude:'8.22',site_id:'SYNTHETISCH-NEUER-ORT',start_utc:'2026-03-01T10:00:00Z'});
+form.requestSubmit();
+check(data.deployments.soil[0].end_utc===data.deployments.soil[1].start_utc&&data.deployments.soil.length===2,'Versetzung erhält den alten Einsatz');
+document.querySelectorAll('#records button')[1].click();document.getElementById('replace').click();
+check(fieldControls.get('sensor_id').get()===''&&fieldControls.get('model').get()==='','Ersatzgerät startet ohne Kennungen des alten Sensors');
+fill({...data.deployments.soil[1],deployment_id:'SYNTHETISCH-AUSTAUSCH',model:'WH51',sensor_id:'SYNTHETISCH-ERSATZ',
+      start_utc:'2026-04-01T10:00:00Z',assignment_status:'offen'});
+form.requestSubmit();
+check(data.deployments.soil[1].end_utc===data.deployments.soil[2].start_utc&&data.deployments.soil[2].site_id==='SYNTHETISCH-NEUER-ORT','Austausch hält Station und Messort fest');
+selectTab('hubs');document.querySelector('#records button').click();document.getElementById('rename').click();
+check(document.activeElement===form.elements.name,'Umbenennen fokussiert den Namen');
+fieldControls.get('name').set('Synthetisch umbenannt');form.requestSubmit();
+check(data.hubs[0].name==='Synthetisch umbenannt'&&data.hubs[0].hub_id===synthetic.hubs[0].hub_id,'Umbenennen erhält die Installations-ID');
+document.querySelector('#records button').click();document.getElementById('replace').click();
+fieldControls.get('model').set('GW1000');fieldControls.get('firmware').set('SYNTHETISCH');
+fieldControls.get('installed_utc').set('2026-05-01T10:00:00Z');form.requestSubmit();
+check(data.hubs[0].model==='GW1000'&&data.deployments.soil[2].end_utc==='2026-05-01T10:00:00Z','Hub-Austausch beendet alte Einsatzbelegungen ohne nachträgliche Kanalgrenze');
+
 exportDirty=false;draftDirty=false;
 const input=document.getElementById('import'),transfer=new DataTransfer();transfer.items.add(new File([JSON.stringify(synthetic)],'SYNTHETISCH.json',{type:'application/json'}));input.files=transfer.files;input.dispatchEvent(new Event('change'));await new Promise(r=>{const el=document.getElementById('message'),observer=new MutationObserver(()=>{observer.disconnect();r();});observer.observe(el,{childList:true});});check(data.deployments.soil.length===16,'Vollständigen Stand über Dateiimport laden');
 const bad=new DataTransfer();bad.items.add(new File(['{}'],'SYNTHETISCH-UNGUELTIG.json',{type:'application/json'}));input.files=bad.files;input.dispatchEvent(new Event('change'));await new Promise(r=>{const el=document.getElementById('message'),observer=new MutationObserver(()=>{observer.disconnect();r();});observer.observe(el,{childList:true});});check(data.deployments.soil.length===16&&document.getElementById('message').classList.contains('error'),'Ungültiger Import erhält Stand');
-for(const tab of tabInfo){selectTab(tab.id);check(document.querySelectorAll('#entry-form [name]').length===fieldList(tab.id).length,'Felder in '+tab.id);}
+for(const tab of tabInfo){selectTab(tab.id);check(document.querySelectorAll('#entry-form [name]').length===fieldList(tab.id).length,'Felder in '+tab.id);for(const field of fieldList(tab.id)){const panel=document.getElementById(field.name+'-help');check(Boolean(panel?.textContent&&document.querySelector('[aria-controls="'+panel.id+'"]')),'Hilfe für '+tab.id+' / '+field.name);}}
 check(document.documentElement.scrollWidth<=window.innerWidth,'Kein horizontaler Überlauf');
 result.textContent='OK: '+checks+' Browserprüfungen, ausschließlich synthetische Eingaben.';
 }catch(error){result.textContent='FEHLER: '+error.message;}

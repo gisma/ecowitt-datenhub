@@ -2,7 +2,11 @@
 
 Das Formular beschreibt **eine lokale Ecowitt-Installation pro Projektordner**. Der Hub ist die Wurzel; seine Funkgeräte und Messorte liegen darunter. Ein Sensor erhält eigene Koordinaten, Einbaudaten und einen gültigen Einsatzzeitraum. Der Standort des Hubs wird nicht als Sensorstandort übernommen.
 
-Webformular und QField werden aus derselben Vorlage `ecowitt_hub/formular_schema.json` erzeugt. Die Stationszeile des Nachbarprojekts ist dafür nicht die Grundlage. Diese Vorlage enthält keine realen Sensorbelegungen und keine Messwerte. Aufnahmedaten gehören außerhalb des Code-Repos.
+Webformular und QField werden aus derselben Vorlage `ecowitt_hub/formular_schema.json` erzeugt. Aufnahmedaten gehören außerhalb des Code-Repos.
+
+Im [Online-Webformular](https://gisma.github.io/ecowitt-datenhub/) kannst du eine aktive Station aus der Projektkonfiguration wählen. Der Name und die Stations-ID werden vorausgefüllt. Geräte, Standorte und Einsatzzeiten trägst du nach der Prüfung vor Ort ein. Über **Hilfe** öffnest du die Erläuterung zur jeweiligen Eingabe. Die Modelllisten zeigen passende Ecowitt- und Fine-Offset-Bezeichnungen und die verfügbaren Herstellerunterlagen. Abweichende Typenschildangaben kannst du frei erfassen.
+
+Öffne einen erfassten Eintrag, um ihn zu bearbeiten. Die Stations-ID bleibt beim Umbenennen der Bezug zum Datenhub. Beim Versetzen oder Austauschen einer Sensorbelegung schließt das Formular den alten Einsatz zum angegebenen Zeitpunkt und legt den Folgeeinsatz an. Bei Kombigeräten prüfst du die weiteren betroffenen Gruppen mit derselben Sensor-ID. Ein Hub-Austausch beendet die aktiven Kanalbelegungen am bisherigen Empfänger. Ordne die Sensoren am neuen Gerät erneut zu. Lade pro Station eine JSON-Datei für den [privaten Archivimport](sqlite.md#feldaufnahmen-übernehmen) herunter.
 
 ## Formularbereiche und Kapazitäten
 

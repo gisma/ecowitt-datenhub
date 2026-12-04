@@ -58,7 +58,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/published-marker
-          key: public-v2-${{ steps.source.outputs.revision }}-${{ hashFiles('config/freigabe.json', 'ecowitt_hub/**/*.py', 'ecowitt_hub/*.json', 'ecowitt_hub/dashboard/**', 'web/**', '.github/workflows/datenstand.yml') }}-${{ steps.source.outputs.partial }}
+          key: public-v2-${{ steps.source.outputs.revision }}-${{ hashFiles('config/freigabe.json', 'config/stations.json', 'ecowitt_hub/**/*.py', 'ecowitt_hub/*.json', 'ecowitt_hub/dashboard/**', 'web/**', '.github/workflows/datenstand.yml') }}-${{ steps.source.outputs.partial }}
           lookup-only: true
       - name: SQLCipher nur für verschlüsselte Vollbestände bereitstellen
         if: steps.published.outputs.cache-hit != 'true'
@@ -77,6 +77,7 @@ jobs:
           if [ "$HUB_ALLOW_PARTIAL" = true ]; then hub_args+=(--teilstand); fi
           python -m ecowitt_hub.publication "${hub_args[@]}"
           cp -a web/. "$RUNNER_TEMP/site"
+          python -c 'import sys; from pathlib import Path; from ecowitt_hub.formular import web_html; Path(sys.argv[1]).write_text(web_html(), encoding="utf-8")' "$RUNNER_TEMP/site/index.html"
           mkdir -p "$RUNNER_TEMP/site/dashboard"
           cp -a "$RUNNER_TEMP/public/." "$RUNNER_TEMP/site/dashboard/"
       - name: Freigegebenen Datenstand als Release versionieren
