@@ -24,6 +24,26 @@ STATE = 'archivstand.json'
 ATTRIBUTES = '* -text\n'
 
 
+def archive_target(repository=None, branch=None, *, config_path=None):
+    """Explizite Argumente vor Actions-Variablen vor sichtbarer Projektkonfiguration."""
+    path = config_path or CODE_ROOT / 'config/archive.json'
+    config = {}
+    if path.exists():
+        try:
+            config = json.loads(path.read_text(encoding='utf-8-sig'))
+        except (ValueError, OSError):
+            raise HubError('Archivkonfiguration ist nicht lesbar; config/archive.json prüfen.') from None
+        if not isinstance(config, dict) or set(config) - {'repository', 'branch'} or any(not isinstance(v, str) for v in config.values()):
+            raise HubError('Archivkonfiguration darf nur repository und branch als Text enthalten.')
+    if repository is None:
+        repository = os.environ.get('HUB_ARCHIVE_REPOSITORY', '').strip() or config.get('repository', '').strip()
+    if branch is None:
+        branch = os.environ.get('HUB_ARCHIVE_BRANCH', '').strip() or config.get('branch', '').strip() or 'main'
+    if not repository:
+        raise HubError('Kein Archivziel verfügbar. config/archive.json oder die Actions-Variable ECOWITT_ARCHIVE_REPOSITORY setzen.')
+    return repository, branch
+
+
 def git(checkout, *arguments):
     """Git-Ausgaben bei Fehlern nicht ungeprüft ins Workflow-Protokoll übernehmen."""
     result = subprocess.run(
@@ -225,8 +245,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['holen', 'initialisieren', 'sichern', 'exportieren'])
     parser.add_argument('--checkout', type=Path, required=True)
-    parser.add_argument('--repository', default=os.environ.get('HUB_ARCHIVE_REPOSITORY', ''))
-    parser.add_argument('--branch', default=os.environ.get('HUB_ARCHIVE_BRANCH') or 'main')
+    parser.add_argument('--repository')
+    parser.add_argument('--branch')
     parser.add_argument('--source-repository', default=os.environ.get('GITHUB_REPOSITORY', ''))
     parser.add_argument('--source-commit', default=os.environ.get('GITHUB_SHA'))
     parser.add_argument('--config', type=Path, default=CODE_ROOT / 'config/stations.json')
@@ -234,6 +254,7 @@ def main(argv=None):
     parser.add_argument('--teilstand', action='store_true')
     args = parser.parse_args(argv)
     try:
+        args.repository, args.branch = archive_target(args.repository, args.branch)
         repository_name(args.repository, code_repository=args.source_repository)
         if args.command == 'holen':
             clone(args.repository, args.branch, args.checkout, code_repository=args.source_repository)

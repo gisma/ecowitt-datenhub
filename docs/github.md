@@ -21,6 +21,8 @@ Bei einer Umstellung zunächst im Code-Repo die Variable `ECOWITT_HUB_ENABLED` a
 | Repository variable, optional | `ECOWITT_ARCHIVE_BRANCH` | Archivbranch; ohne Angabe gilt `main` |
 | Repository secret | `ECOWITT_ARCHIVE_TOKEN` | Der auf das Datenrepository beschränkte Token |
 
+Das aktuelle Projektziel steht zusätzlich ohne Zugangsdaten in `config/archive.json`: `gisma/ecowitt-data`, Branch `main`. Eine verfügbare Actions-Variable überschreibt diesen Standard; explizite CLI-Argumente haben Vorrang. Ein leeres `HUB_ARCHIVE_REPOSITORY` im Laufprotokoll verwendet damit den sichtbaren Standard. Bei einem anderen Archiv die Konfiguration oder Repository-Variable ändern. Groß-/Kleinschreibung des GitHub-Konfigurationsvariablennamens ist bei der Referenzierung unerheblich. Bei älteren Workflow-Ständen ohne diesen Standard führt eine leere Übergabe zum Abbruch vor dem ersten Datenabruf. Die Änderung wirkt erst, wenn der neue Code-Stand auf GitHub ausgeführt wird.
+
 Token direkt bei GitHub einfügen, niemals in Chat, URLs, Workflow-Eingaben oder Befehlszeilen. Die Action verwendet ihn über einen Git-Credential-Helper; weder Zugangskonfiguration noch `.git` werden als Fehlerartefakt hochgeladen. Die Datenablage muss für diesen Worker beschreibbar sein. Andere Programme dürfen ihre Rohantworten nicht verändern oder Dateien daraus löschen; bei Schreibkonflikten bricht die Sicherung ab, statt den entfernten Bestand zu überschreiben.
 
 ## 2. Ecowitt-Zugang einrichten

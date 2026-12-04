@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 from ecowitt_hub.__main__ import main as hub_main
 from ecowitt_hub.api import HubError, Response
-from ecowitt_hub.archive_store import bootstrap, clone, export, git, repository_name, save
+from ecowitt_hub.archive_store import archive_target, bootstrap, clone, export, git, repository_name, save
 from ecowitt_hub.storage import archive, package, timestamp, windows, write_json
 from ecowitt_hub.sync import coverage
 
@@ -323,6 +323,27 @@ class ArchiveStoreTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(HubError):
                 repository_name(value, code_repository='OWNER/CODE')
         self.assertEqual(repository_name(DATA_REPO, code_repository='synthetisch/code'), DATA_REPO)
+
+
+class ArchiveTargetTests(unittest.TestCase):
+    def test_empty_action_variable_uses_visible_config_and_overrides_are_explicit(self):
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {'HUB_ARCHIVE_REPOSITORY': '', 'HUB_ARCHIVE_BRANCH': ''}):
+            path = Path(td) / 'archive.json'
+            path.write_text(json.dumps({'repository': 'synthetisch/archiv', 'branch': 'archiv'}))
+            self.assertEqual(archive_target(config_path=path), ('synthetisch/archiv', 'archiv'))
+            with patch.dict(os.environ, {'HUB_ARCHIVE_REPOSITORY': 'synthetisch/anderes', 'HUB_ARCHIVE_BRANCH': 'main'}):
+                self.assertEqual(archive_target(config_path=path), ('synthetisch/anderes', 'main'))
+                self.assertEqual(archive_target('synthetisch/explizit', 'explicit', config_path=path), ('synthetisch/explizit', 'explicit'))
+
+    def test_missing_target_and_extra_config_keys_fail_without_network_or_secret_echo(self):
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {'HUB_ARCHIVE_REPOSITORY': '', 'HUB_ARCHIVE_BRANCH': ''}):
+            path = Path(td) / 'archive.json'
+            with self.assertRaisesRegex(HubError, 'Kein Archivziel'):
+                archive_target(config_path=path)
+            path.write_text(json.dumps({'repository': 'synthetisch/archiv', 'token': 'SYNTHETISCH-NICHT-AUSGEBEN'}))
+            with self.assertRaises(HubError) as caught:
+                archive_target(config_path=path)
+            self.assertNotIn('SYNTHETISCH-NICHT-AUSGEBEN', str(caught.exception))
 
 
 if __name__ == '__main__':
