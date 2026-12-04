@@ -1,4 +1,4 @@
-"""Freigegebene Vorlauf-Messtabellen direkt lesen, ohne privaten SQLite-Neuaufbau."""
+"""Read approved derived station tables directly without rebuilding a full local database."""
 from contextlib import contextmanager
 import csv
 from functools import lru_cache
@@ -16,7 +16,7 @@ from .storage import COLUMNS, iso, timestamp
 
 @contextmanager
 def archive_source(root, policy):
-    """Nur abgeleitete Messreihen zwischenspeichern; keine API-Originale kopieren."""
+    """Stage only approved derived observations; never copy raw API responses."""
     root = outside_repo(root)
     from .archive_store import read_state
     state = read_state(root)
@@ -30,10 +30,10 @@ def archive_source(root, policy):
             'last_collection_utc': iso(timestamp(report['fetched_utc'])) if report else None}
     if not reports:
         meta['collection_status'] = 'unknown'
-    with tempfile.TemporaryDirectory(prefix='ecowitt-messreihen-') as td:
-        source = sqlite3.connect(Path(td) / 'messreihen.sqlite3')
+    with tempfile.TemporaryDirectory(prefix='ecowitt-series-') as td:
+        source = sqlite3.connect(Path(td) / 'series.sqlite3')
         try:
-            # Wegwerf-Arbeitsdatei: keine Verschlüsselung, Rohdatenkopie oder Vollprüfung.
+            # Disposable working file: no raw payload blobs or full archive copy.
             source.execute('PRAGMA journal_mode=OFF')
             source.execute('PRAGMA synchronous=OFF')
             source.executescript(SCHEMA)
@@ -42,14 +42,14 @@ def archive_source(root, policy):
             for station in policy['stations']:
                 internal = station['station_id']
                 if internal not in known:
-                    raise HubError('Freigegebene Station fehlt im gesicherten Archiv.')
+                    raise HubError('Approved station is missing from the saved archive.')
                 folder = root / 'stations' / internal
                 explicit = station['series'] if isinstance(station['series'], list) else None
                 selected = {s['field']: set(s['cycles']) for s in explicit} if explicit is not None else None
                 excluded = station.get('exclude_fields', [])
                 originals = {}
-                # Die archivierten Namen enthalten bereits den Herkunftsverweis.
-                # Für Einheiten nur referenzierte Antworten lesen, keine Datei hashen.
+                # Archived raw filenames already embed the provenance hash prefix.
+                # Read only referenced raw files for unit strings; avoid hashing all files.
                 for path in (folder / 'raw').rglob('*.json'):
                     if path.name.endswith(('.request.json', '.callbacks.json')):
                         continue
@@ -62,7 +62,7 @@ def archive_source(root, policy):
                         request = raw.with_suffix('.request.json')
                         if request.is_file() and json.loads(request.read_bytes()).get('sha256') == sha:
                             return response_units(json.loads(raw.read_bytes()).get('data'))
-                    raise HubError('Referenzierte Originalantwort für eine freigegebene Messreihe fehlt.')
+                    raise HubError('Referenced raw API response is missing for an approved measurement series.')
 
                 count = 0
                 def rows():
@@ -71,7 +71,7 @@ def archive_source(root, policy):
                         with table.open(encoding='utf-8-sig', newline='') as stream:
                             reader = csv.DictReader(stream)
                             if reader.fieldnames != COLUMNS:
-                                raise HubError('Unbekanntes Format einer Stations-Messtabelle.')
+                                raise HubError('Unrecognized station measurement table format.')
                             for row in reader:
                                 field = row['field']
                                 allowed = ((field in selected and row['cycle'] in selected[field])
@@ -84,7 +84,7 @@ def archive_source(root, policy):
                                 yield (internal, row['timestamp_utc'], field, row['value'], row['unit_id'], unit,
                                        row['cycle'], row['qc'], '')
                 source.executemany('INSERT INTO observations VALUES(?,?,?,?,?,?,?,?,?)', rows())
-                print(f'{station["public_id"]}: {count} freigegebene Messwerte eingelesen.', flush=True)
+                print(f'{station["public_id"]}: loaded {count} approved observations.', flush=True)
             if any(s.get('metadata') for station in policy['stations'] if isinstance(station['series'], list) for s in station['series']):
                 add_field_data(source, root)
             source.commit()

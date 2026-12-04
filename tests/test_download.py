@@ -80,12 +80,12 @@ class DownloadTests(unittest.TestCase):
         changed = json.loads(path.read_text())
         changed['packages'][0]['sha256'] = '0' * 64
         path.write_text(json.dumps(changed))
-        with self.assertRaisesRegex(HubError, 'nachträglich verändert'):
+        with self.assertRaisesRegex(HubError, 'modified after pinning'):
             load_project('gisma/synthetic-hub', ['wald'], [], self.root / 'consumer', source=self.source)
 
     def test_modified_zip_rejected_before_extracting(self):
         (self.root / 'export/wald-2026.zip').write_bytes(b'broken')
-        with self.assertRaisesRegex(HubError, 'Paketprüfsumme'):
+        with self.assertRaisesRegex(HubError, 'Package checksum'):
             load_project('gisma/synthetic-hub', ['wald'], [], self.root / 'consumer', source=self.source)
         self.assertFalse(list((self.root / 'consumer').rglob('*.csv')))
 

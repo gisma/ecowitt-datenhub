@@ -74,7 +74,7 @@ class ApiTests(unittest.TestCase):
 
     def test_successful_key_echo_is_not_archived(self):
         opener = FakeOpener([{'code': 0, 'data': {'echo': KEY}}])
-        with self.assertRaisesRegex(HubError, 'Zugangsdaten'):
+        with self.assertRaisesRegex(HubError, 'credentials'):
             Client(APP, KEY, opener=opener).get('device/list')
 
 

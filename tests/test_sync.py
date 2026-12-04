@@ -255,11 +255,23 @@ class SyncTests(unittest.TestCase):
                 patch('ecowitt_hub.__main__.Client') as client, contextlib.redirect_stdout(output):
             client.return_value.devices.return_value = [{'mac': 'SYNTHETIC_PRIVATE_ID'}]
             self.assertEqual(main(['zugang-pruefen', '--settings', str(self.folder / 'absent.json')]), 0)
+            self.assertEqual(main(['check-access', '--settings', str(self.folder / 'absent.json')]), 0)
         client.return_value.get.assert_not_called()
-        self.assertIn('1 Geräte', output.getvalue())
+        self.assertIn('1 device(s)', output.getvalue())
         for private in ('SYNTHETIC_APP', 'SYNTHETIC_KEY', 'SYNTHETIC_PRIVATE_ID'):
             self.assertNotIn(private, output.getvalue())
         self.assertFalse(self.root.exists())
+
+    def test_interactive_menu_supports_de_en_toggle_and_english_aliases(self):
+        output = io.StringIO()
+        with patch('builtins.input', side_effect=['6', '0']), contextlib.redirect_stdout(output):
+            self.assertEqual(main(['menu', '--lang', 'de', '--settings', str(self.folder / 'absent.json')]), 0)
+        rendered = output.getvalue()
+        self.assertIn('1 Zugang einrichten', rendered)
+        self.assertIn('1 Configure API credentials', rendered)
+        # Deprecated --fluechtig and --ephemeral remain harmless no-ops.
+        self.assertEqual(self.run_collect('--ephemeral', '--cycle', '5min', '--max-requests', '1'), 0)
+        self.assertEqual(self.run_collect('--fluechtig', '--cycle', '5min', '--max-requests', '1'), 0)
 
 
 if __name__ == '__main__':

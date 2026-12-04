@@ -1,4 +1,4 @@
-"""Projektzugriff auf freigegebene SQLite-Releases, mit festgehaltenem Datenstand."""
+"""Project-local access to published public SQLite releases with snapshot pinning."""
 from __future__ import annotations
 
 import csv
@@ -28,12 +28,12 @@ def load_public(source, release, assets, stations, years, root, selection, selec
         if years and not all(isinstance(y, (str, int)) and len(str(y)) == 4 and str(y).isdigit() for y in years):
             raise ValueError()
         if old is not None and old.get('public_version', old.get('database_sha256')) != index['version']:
-            raise HubError('Der festgehaltene SQLite-Datenstand wurde nachträglich verändert.')
+            raise HubError('Pinned SQLite release snapshot was modified after pinning.')
         tag = release['tag_name']
         snapshot = root / 'snapshots' / tag
         original = snapshot / '_public' / selection_id
         target = original / 'public.sqlite3'
-        with tempfile.TemporaryDirectory(prefix='.oeffentlicher-auszug-', dir=root) as td:
+        with tempfile.TemporaryDirectory(prefix='.public-extract-', dir=root) as td:
             stage = Path(td)
             raw_database = stage / 'public.sqlite3'
             if target.is_file():
@@ -41,7 +41,7 @@ def load_public(source, release, assets, stations, years, root, selection, selec
             else:
                 source.asset_file(assets[index['database_file']], raw_database)
             if raw_database.stat().st_size != index['bytes']:
-                raise HubError('SQLite-Download ist unvollständig.')
+                raise HubError('SQLite download is incomplete.')
             db = sqlite3.connect(raw_database.as_uri() + '?mode=ro', uri=True)
             try:
                 db.execute('PRAGMA trusted_schema=OFF')
@@ -49,7 +49,7 @@ def load_public(source, release, assets, stations, years, root, selection, selec
                     raise ValueError()
                 for station in stations:
                     if not db.execute('SELECT 1 FROM stations WHERE station_id=?', (station,)).fetchone():
-                        raise HubError('Gewählte Station ist in diesem öffentlichen Datenstand nicht freigegeben.')
+                        raise HubError('Selected station is not published in this public snapshot.')
                     rows_by_day = {}
                     for row in db.execute('SELECT o.timestamp_utc,s.api_field,o.value,o.unit_id,o.unit,o.cycle,o.qc FROM observations o JOIN series s ON o.station_id=s.station_id AND o.series_id=s.series_id WHERE o.station_id=? ORDER BY o.timestamp_utc,o.series_id,o.cycle', (station,)):
                         from .measurement_catalog import measurement_label
@@ -59,12 +59,12 @@ def load_public(source, release, assets, stations, years, root, selection, selec
                             continue
                         rows_by_day.setdefault(row[0][:10], []).append([*row, index['version']])
                     if not rows_by_day:
-                        raise HubError('Keine freigegebenen Messwerte für die gewählte Station und Jahresauswahl.')
+                        raise HubError('No published measurements found for the selected station and years.')
                     for day, rows in rows_by_day.items():
                         folder = stage / 'stations' / station / 'tables'
                         folder.mkdir(parents=True, exist_ok=True)
-                        # Tabellen sind abgeleitete Produkte; Quelle ist der öffentliche
-                        # SQLite-Auszug. Keine erfundene Rohantwort-Prüfsumme eintragen.
+                        # Tables are derived products sourced from the public SQLite extract;
+                        # never fabricate private raw-response checksums.
                         with (folder / f'{day}.csv').open('w', encoding='utf-8', newline='') as stream:
                             writer = csv.writer(stream);writer.writerow(COLUMNS);writer.writerows(rows)
                     write_json(stage / 'stations' / station / 'messgroessen.json', [
@@ -80,7 +80,7 @@ def load_public(source, release, assets, stations, years, root, selection, selec
             write_json(snapshot / f'quelle-{selection_id}.json', {
                 'repository': selection['repository'], 'resolved_release': tag,
                 'published_at': release.get('published_at'), 'public_version': index['version'],
-                'loaded_utc': iso(now()), 'note': 'Tabellen aus dem freigegebenen SQLite-Auszug; kein direkter Ecowitt-Abruf. Interne Originalantworten nicht enthalten.'})
+                'loaded_utc': iso(now()), 'note': 'Tables derived from the published public SQLite extract; no direct Ecowitt fetch and no private raw responses included.'})
             write_json(lock_path, {'selection': selection, 'resolved_release': tag,
                        'public_version': index['version'], 'snapshot_dir': str(snapshot), 'loaded_utc': iso(now())})
         return {'release': tag, 'snapshot_dir': str(snapshot), 'stations': stations,
@@ -88,4 +88,4 @@ def load_public(source, release, assets, stations, years, root, selection, selec
     except HubError:
         raise
     except Exception:
-        raise HubError('Freigegebener SQLite-Datenstand ist unvollständig oder ungültig.') from None
+        raise HubError('Published SQLite snapshot is incomplete or invalid.') from None

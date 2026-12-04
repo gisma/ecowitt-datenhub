@@ -1,4 +1,4 @@
-"""Offline-Webformular und QField für eine Hub-Installation mit Sensorstandorten."""
+"""Offline web form and QField project tools for Ecowitt hub installations and sensor sites."""
 from __future__ import annotations
 
 import argparse
@@ -13,7 +13,7 @@ from uuid import uuid4
 
 
 class FormularError(ValueError):
-    """Formularfehler ohne Abhängigkeit von Kontozugang oder API-Client."""
+    """Validation or project error without dependency on credentials or API clients."""
 
 
 RESOURCES = Path(__file__).resolve().parent
@@ -49,17 +49,17 @@ def timestamp(value):
 
 def clean_row(row, fields):
     if not isinstance(row, dict) or set(row) != {f['name'] for f in fields}:
-        raise FormularError('Datensatz hat andere Felder als die gemeinsame Formularvorlage.')
+        raise FormularError('Record fields do not match the shared form schema.')
     result = {}
     for field in fields:
         name, value = field['name'], row[field['name']]
         if isinstance(value, bool) or (value is not None and not isinstance(value, (str, int, float))):
-            raise FormularError(f'{field["label"]}: ungültiger Datentyp.')
+            raise FormularError(f'{name}: invalid value type.')
         value = '' if value is None else str(value)
         if field['type'] != 'scan':
             value = value.strip()
         if field.get('required') and not value:
-            raise FormularError(f'{field["label"]} fehlt.')
+            raise FormularError(f'{name}: required field is missing.')
         if value:
             try:
                 if field['type'] in ('number', 'integer'):
@@ -73,13 +73,13 @@ def clean_row(row, fields):
                 if field['type'] == 'select' and value not in field['options']:
                     raise ValueError()
                 if field['type'] == 'scan' and ACCESS_CODE_PATTERN.search(value):
-                    raise FormularError('Dieser Code enthält Zugangsdaten. Nur den Geräte-/Sensoraufkleber aufnehmen.')
+                    raise FormularError('Scanned code contains credentials. Only scan the device/sensor label.')
                 if field['type'] == 'photo' and (value.startswith(('/', '\\')) or ':' in value or '..' in value.replace('\\', '/').split('/')):
                     raise ValueError()
             except FormularError:
                 raise
             except (ValueError, OverflowError):
-                raise FormularError(f'{field["label"]} ist ungültig.') from None
+                raise FormularError(f'{name}: invalid value.') from None
         result[name] = value
     return result
 
@@ -87,24 +87,24 @@ def clean_row(row, fields):
 def validate(value):
     definition = schema()
     if not isinstance(value, dict) or set(value) != {'schema_version', 'hubs', 'deployments', 'mappings'} or value.get('schema_version') not in (2, 3):
-        raise FormularError('Installationsdatei benötigt das Formularschema Version 2 oder 3.')
+        raise FormularError('Installation file requires form schema version 2 or 3.')
     if not isinstance(value['deployments'], dict) or set(value['deployments']) != {g['id'] for g in definition['groups']}:
-        raise FormularError('Die Sensorgruppen entsprechen nicht der Vorlage.')
+        raise FormularError('Sensor groups do not match the form schema.')
     if not all(isinstance(rows, list) for rows in [value['hubs'], value['mappings'], *value['deployments'].values()]):
-        raise FormularError('Tabellen müssen Listen sein.')
+        raise FormularError('Record tables must be JSON arrays.')
     result = empty()
     def rows(records, fields, key):
         cleaned, seen = [], set()
         for record in records:
             row = clean_row(record, fields)
             if row[key] in seen:
-                raise FormularError('Doppelte Datensatz-ID.')
+                raise FormularError('Duplicate record ID.')
             seen.add(row[key])
             cleaned.append(row)
         return cleaned
     result['hubs'] = rows(value['hubs'], definition['hub_fields'], 'hub_id')
     if len(result['hubs']) > 1:
-        raise FormularError('Pro Projekt genau eine Hub-Installation führen; weitere Hubs in getrennten Projektordnern.')
+        raise FormularError('Keep exactly one hub installation per project; use separate project folders for additional hubs.')
     hubs = {h['hub_id']: h for h in result['hubs']}
     deployments, occupied = {}, {}
     for group in definition['groups']:
@@ -114,9 +114,9 @@ def validate(value):
         group_rows = rows(incoming, definition['deployment_fields'], 'deployment_id')
         for row in group_rows:
             if row['hub_id'] not in hubs:
-                raise FormularError('Sensorbelegung verweist auf eine fehlende Hub-Installation.')
+                raise FormularError('Sensor deployment references a missing hub installation.')
             if row['deployment_id'] in deployments:
-                raise FormularError('Einsatz-ID muss über alle Gruppen eindeutig sein.')
+                raise FormularError('Deployment ID must be unique across all sensor groups.')
             start = timestamp(row['start_utc'])
             end = timestamp(row['end_utc']) if row['end_utc'] else None
             hub = hubs[row['hub_id']]
@@ -124,17 +124,17 @@ def validate(value):
             maximum = group['capacity'] if historical else group_capacity(group, hub)
             channel = int(float(row['channel']))
             if channel > maximum:
-                raise FormularError(f'{group["label"]}: Kanal überschreitet die dokumentierte Gruppenkapazität.')
+                raise FormularError(f'{group["id"]}: channel exceeds documented group capacity.')
             if row['height_m'] and row['depth_m']:
-                raise FormularError('Höhe und Bodentiefe nicht gleichzeitig befüllen.')
+                raise FormularError('Height and depth must not be filled simultaneously.')
             if row['assignment_status'] == 'bestaetigt' and not all(row[name] for name in ('radio_id', 'assignment_method', 'assignment_note')):
-                raise FormularError('Bestätigte Geräte-/Kanalzuordnung benötigt Funk-ID, Prüfmethode und Beleg.')
+                raise FormularError('Confirmed device/channel assignment requires radio_id, assignment_method, and assignment_note.')
             if end and end <= start:
-                raise FormularError('Einsatzende muss nach dem Beginn liegen.')
+                raise FormularError('Deployment end_utc must be after start_utc.')
             key = (row['hub_id'], group['id'], channel)
             for a, b in occupied.get(key, []) if row['use_status'] == 'aktiv' else []:
                 if (end is None or a < end) and (b is None or start < b):
-                    raise FormularError('Ein Gruppenkanal ist im gleichen Zeitraum mehrfach belegt.')
+                    raise FormularError('A group channel is assigned to overlapping active deployments.')
             if row['use_status'] == 'aktiv':
                 occupied.setdefault(key, []).append((start, end))
             deployments[row['deployment_id']] = row
@@ -143,19 +143,19 @@ def validate(value):
     cloud_fields = {}
     for row in result['mappings']:
         if row['deployment_id'] not in deployments:
-            raise FormularError('Messgröße verweist auf einen fehlenden Einsatz.')
+            raise FormularError('Measurement mapping references a missing deployment.')
         if row['verification'] == 'bestaetigt':
             if not row['api_field'] or not row['evidence']:
-                raise FormularError('Bestätigte Cloud-Zuordnung benötigt vollständiges API-Feld und Nachweis.')
+                raise FormularError('Confirmed cloud mapping requires full api_field and evidence.')
             deployment = deployments[row['deployment_id']]
             if deployment['use_status'] != 'aktiv':
-                raise FormularError('Eine bestätigte Cloud-Zuordnung benötigt die aktive Datenquelle der Gruppe.')
+                raise FormularError('A confirmed cloud mapping requires an active group deployment.')
             key = deployment['hub_id'], row['api_field']
             start = timestamp(deployment['start_utc'])
             end = timestamp(deployment['end_utc']) if deployment['end_utc'] else None
             for a, b in cloud_fields.get(key, []):
                 if (end is None or a < end) and (b is None or start < b):
-                    raise FormularError('Ein bestätigtes Cloud-Feld ist zeitgleich mehrfach zugeordnet.')
+                    raise FormularError('A confirmed cloud field is assigned multiple times during overlapping periods.')
             cloud_fields.setdefault(key, []).append((start, end))
     return result
 
@@ -186,14 +186,14 @@ def web_html(*, station_config=REPO / 'config' / 'stations.json', dashboard=True
 def outside_repo(path):
     path = Path(path).expanduser().resolve()
     if path == REPO or path.is_relative_to(REPO):
-        raise FormularError('Projekt und Feldaufnahmen außerhalb des Code-Repos speichern.')
+        raise FormularError('Store field projects and records outside the code repository.')
     return path
 
 
-def create(destination, web_only=False):
+def create(destination, web_only=False, *, lang='de'):
     destination = outside_repo(destination)
     if destination.exists():
-        raise FormularError('Ziel existiert bereits. Neuen Projektordner wählen; Aufnahmen werden nicht überschrieben.')
+        raise FormularError('Destination already exists. Choose a new project directory to avoid overwriting records.')
     if not web_only:
         from .formular_qgis import modules
         modules()
@@ -204,41 +204,46 @@ def create(destination, web_only=False):
     (destination / 'fotos').mkdir()
     if not web_only:
         from .formular_qgis import create_project
-        create_project(destination)
+        create_project(destination, lang=lang)
     return destination
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
-    build = sub.add_parser('erstellen', help='Leeres Formularprojekt erstellen')
-    build.add_argument('--ziel', type=Path, required=True)
-    build.add_argument('--nur-web', action='store_true')
-    for command in ('importieren', 'exportieren'):
-        action = sub.add_parser(command, help='JSON mit dem QField-GeoPackage austauschen')
-        action.add_argument('--projekt', type=Path, required=True)
-        action.add_argument('--json', type=Path, required=True)
-    check = sub.add_parser('pruefen', help='Installation, Verweise, Kanalgrenzen und Zeitüberschneidungen prüfen')
+    build = sub.add_parser('create', aliases=['erstellen'], help='Create an empty field form project')
+    build.add_argument('--output', '--ziel', dest='output', type=Path, required=True)
+    build.add_argument('--web-only', '--nur-web', dest='web_only', action='store_true')
+    build.add_argument('--lang', choices=['de', 'en'], default='de', help='Label language for the QField project')
+    imp = sub.add_parser('import', aliases=['importieren'], help='Import installation JSON into the QField GeoPackage')
+    imp.add_argument('--project', '--projekt', dest='project', type=Path, required=True)
+    imp.add_argument('--json', type=Path, required=True)
+    exp = sub.add_parser('export', aliases=['exportieren'], help='Export installation JSON from the QField GeoPackage')
+    exp.add_argument('--project', '--projekt', dest='project', type=Path, required=True)
+    exp.add_argument('--json', type=Path, required=True)
+    check = sub.add_parser('validate', aliases=['pruefen'], help='Validate installation JSON, references, capacities, and time ranges')
     check.add_argument('--json', type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == 'erstellen':
-            print(f'Leeres Formularprojekt erstellt: {create(args.ziel, args.nur_web)}')
-        elif args.command == 'pruefen':
+        if args.command in ('create', 'erstellen'):
+            print(f'Empty field form project created: {create(args.output, args.web_only, lang=args.lang)}')
+        elif args.command in ('validate', 'pruefen'):
             value = load(args.json)
-            print(f'{len(value["hubs"])} Installation(en) formal geprüft. Kein fachlicher Geräte- oder Standortnachweis.')
+            print(f'Validated {len(value["hubs"])} installation(s). Formal check only; no physical device or site proof.')
         else:
             from .formular_qgis import exchange
-            project, path = outside_repo(args.projekt), outside_repo(args.json)
-            count = exchange(project, path, args.command == 'importieren')
-            provenance = {'schema_version': 3, 'operation': args.command,
+            importing = args.command in ('import', 'importieren')
+            operation = 'import' if importing else 'export'
+            project, path = outside_repo(args.project), outside_repo(args.json)
+            count = exchange(project, path, importing)
+            provenance = {'schema_version': 3, 'operation': operation,
                           'json_file': path.name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                           'records': count, 'created_utc': datetime.now(timezone.utc).isoformat()}
             (project / f'austausch-{uuid4().hex}.json').write_text(json.dumps(provenance, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-            print(f'{count} Datensätze {args.command}; Austauschherkunft im Projektordner gesichert.')
+            print(f'{count} records processed ({operation}); exchange provenance saved in project directory.')
     except (FormularError, OSError, ValueError, KeyError) as exc:
-        message = str(exc) if isinstance(exc, FormularError) else 'Dateizugriff oder Formularformat ungültig. Pfade und Inhalte lokal prüfen.'
-        print(f'Abbruch: {message}', file=sys.stderr)
+        message = str(exc) if isinstance(exc, FormularError) else 'File access or form format is invalid. Check paths and contents locally.'
+        print(f'Aborted: {message}', file=sys.stderr)
         return 2
     return 0
 

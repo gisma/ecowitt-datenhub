@@ -1,4 +1,4 @@
-"""Vollbestand als SQLite-Datenbank, mit bytegetreuer Archivwiederherstellung."""
+"""Full local SQLite database with byte-exact archive restoration and field record import."""
 from __future__ import annotations
 
 import argparse
@@ -16,6 +16,12 @@ from .storage import COLUMNS, ID, digest, file_digest, iso, now, timestamp, vali
 
 CODE_ROOT = Path(__file__).resolve().parents[1]
 DATABASE = 'vollbestand.sqlite3'
+COMMAND_ALIASES = {
+    'build': 'build', 'sichern': 'build',
+    'restore': 'restore', 'wiederherstellen': 'restore',
+    'verify': 'verify', 'pruefen': 'verify',
+    'import-field': 'import-field', 'feldaufnahme': 'import-field',
+}
 SCHEMA = """
 PRAGMA user_version=1;
 CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -67,7 +73,7 @@ def encoded(value):
 def outside_repo(path):
     path = Path(path).expanduser().resolve()
     if path == CODE_ROOT or path.is_relative_to(CODE_ROOT):
-        raise HubError('Daten außerhalb des Code-Repos speichern.')
+        raise HubError('Store data files outside the code repository.')
     return path
 
 
@@ -83,26 +89,26 @@ def connect(path, *, readonly=False):
     except Exception:
         if db is not None:
             db.close()
-        raise HubError('Datenbank kann nicht geöffnet werden. Pfad und Datei prüfen.') from None
+        raise HubError('Cannot open SQLite database. Check path and file integrity.') from None
 
 
 def verify(db):
     if db.execute('PRAGMA user_version').fetchone() != (1,):
-        raise HubError('Unbekannte Vollbestand-Version.')
+        raise HubError('Unknown full-database schema version.')
     if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)] or db.execute('PRAGMA foreign_key_check').fetchall():
-        raise HubError('Datenbankstruktur oder Herkunftsverweise sind beschädigt.')
+        raise HubError('Database structure or provenance foreign keys are corrupted.')
 
 
 def safe_relative(name):
     p = PurePosixPath(name)
     if (p.is_absolute() or '..' in p.parts or '\\' in name or ':' in name
             or not p.parts or str(p) != name):
-        raise HubError('Ungültiger Archivpfad in der Datenbank.')
+        raise HubError('Invalid archive file path inside database.')
     return p
 
 
 def response_units(data):
-    """Nur tatsächlich gelieferte Einheiten übernehmen, keine Umrechnung raten."""
+    """Extract only explicitly reported units from API responses; never guess conversions."""
     result = {}
     def walk(node, prefix):
         if not isinstance(node, dict):
@@ -124,7 +130,7 @@ def add_field_data(db, root):
         value = validate(json.loads(path.read_bytes()))
         station = path.parent.name
         if len(value['hubs']) != 1 or value['hubs'][0]['hub_station_id'] != station:
-            raise HubError('Feldaufnahme braucht genau eine Installation mit passender Stations-ID.')
+            raise HubError('Field record requires exactly one hub installation with matching station ID.')
         sha = digest(path.read_bytes())
         for hub in value['hubs']:
             db.execute('INSERT INTO hubs VALUES(?,?,?,?)', (station, hub['hub_id'], encoded(hub), sha))
@@ -142,10 +148,10 @@ def add_field_data(db, root):
 
 
 def build(root, destination, config, *, source=None):
-    """Neuen Vollbestand atomar aus dem stationsweisen Archiv bauen."""
+    """Atomically build a local SQLite full database from the per-station archive."""
     root, destination = outside_repo(root), outside_repo(destination)
     if destination.is_relative_to(root) or root.is_relative_to(destination):
-        raise HubError('Datenbankziel außerhalb des Arbeitsarchivs wählen.')
+        raise HubError('Choose a database output path outside the working archive directory.')
     from .archive_store import check_files, read_state
     check_files(root)
     read_state(root)
@@ -157,9 +163,9 @@ def build(root, destination, config, *, source=None):
             known.setdefault(directory.name, {'id': directory.name, 'name': directory.name, 'enabled': False})
     for directory in (root / 'field').glob('*'):
         if directory.is_dir() and directory.name not in known:
-            raise HubError('Feldaufnahme verweist auf eine unbekannte Station.')
+            raise HubError('Field record references an unknown station.')
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='.vollbestand-', dir=destination.parent) as td:
+    with tempfile.TemporaryDirectory(prefix='.full-db-', dir=destination.parent) as td:
         target = Path(td) / DATABASE
         fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         os.close(fd)
@@ -167,7 +173,7 @@ def build(root, destination, config, *, source=None):
         try:
             db.executescript(SCHEMA)
             metadata = {'schema_version': 1, 'created_utc': iso(now()), 'stations_config': config,
-                        'source': source or {}, 'assignment_note': 'Zuordnung am Messzeitstempel; zeitliche Unterstützung gesondert beachten.'}
+                        'source': source or {}, 'assignment_note': 'Assigned at observation timestamp; review time support of aggregated values separately.'}
             reports = sorted((root / 'reports').glob('*.json'))
             if reports:
                 report = json.loads(reports[-1].read_bytes())
@@ -193,12 +199,12 @@ def build(root, destination, config, *, source=None):
                 for path in sorted((root / 'stations' / station / 'tables').glob('*.csv')):
                     reader = csv.DictReader(io.StringIO(path.read_text(encoding='utf-8-sig')))
                     if reader.fieldnames != COLUMNS:
-                        raise HubError('Archiv enthält eine unbekannte Messtabelle.')
+                        raise HubError('Archive contains an unrecognized measurement table format.')
                     for row in reader:
                         if None in row or any(v is None for v in row.values()):
-                            raise HubError('Unvollständige Messtabellenzeile.')
+                            raise HubError('Incomplete measurement table row.')
                         if row['source_sha256'] not in raw_hashes.get(station, set()):
-                            raise HubError('Messwert ohne unveränderte Originalantwort; Sicherung abgebrochen.')
+                            raise HubError('Observation lacks unmodified original API response; build aborted.')
                         stamp = iso(timestamp(row['timestamp_utc']))
                         unit = units.get((station, row['source_sha256']), {}).get(row['field'], '')
                         db.execute('INSERT INTO observations VALUES(?,?,?,?,?,?,?,?,?)', (
@@ -209,7 +215,7 @@ def build(root, destination, config, *, source=None):
         except HubError:
             raise
         except Exception:
-            raise HubError('Vollbestand konnte nicht vollständig aufgebaut werden. Archiv und Feldaufnahme prüfen.') from None
+            raise HubError('Failed to build full database. Check archive and field records.') from None
         finally:
             db.close()
         check = connect(target, readonly=True)
@@ -223,21 +229,21 @@ def build(root, destination, config, *, source=None):
 
 
 def restore(database, destination):
-    """Vollständiges Archiv in einen neuen privaten Arbeitsordner wiederherstellen."""
+    """Restore the full archive byte-for-byte into a new private working directory."""
     database, destination = outside_repo(database), outside_repo(destination)
     if destination.exists():
-        raise HubError('Wiederherstellung benötigt einen neuen Arbeitsordner.')
+        raise HubError('Restoration requires a new, non-existing destination directory.')
     destination.parent.mkdir(parents=True, exist_ok=True)
     db = connect(database, readonly=True)
     try:
         verify(db)
-        with tempfile.TemporaryDirectory(prefix='.wiederherstellung-', dir=destination.parent) as td:
+        with tempfile.TemporaryDirectory(prefix='.restore-', dir=destination.parent) as td:
             staged = Path(td) / 'data'
             staged.mkdir(mode=0o700)
             for name, sha, raw in db.execute('SELECT path,sha256,content FROM archive_files ORDER BY path'):
                 relative = safe_relative(name)
                 if digest(raw) != sha:
-                    raise HubError('Archivdatei besteht die Herkunftsprüfung nicht.')
+                    raise HubError('Archive file failed SHA-256 provenance verification.')
                 target = staged.joinpath(*relative.parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(raw)
@@ -248,26 +254,26 @@ def restore(database, destination):
     except HubError:
         raise
     except Exception:
-        raise HubError('Wiederherstellung fehlgeschlagen. Kein neuer Leerbestand angelegt.') from None
+        raise HubError('Restoration failed. No empty archive was created.') from None
     finally:
         db.close()
 
 
 def import_field(installation, root):
-    """Geprüfte Feldaufnahme samt Anhängen lokal in den Vollbestand übernehmen."""
+    """Import a validated field record and its relative photos into the private archive."""
     from .felddaten import read_installation, photo_paths, safe_file
     installation, root = outside_repo(installation), outside_repo(root)
     original, value = read_installation(installation)
     if len(value['hubs']) != 1 or not ID.fullmatch(value['hubs'][0]['hub_station_id']):
-        raise HubError('Genau eine Installation mit gültiger Hub-Stations-ID benötigt.')
+        raise HubError('Exactly one hub installation with a valid station ID is required.')
     station = value['hubs'][0]['hub_station_id']
     target = root / 'field' / station
-    # Eine Aufnahme hält die gesamte Einsatzgeschichte; Aktualisierung explizit
-    # durch eine neue Arbeitskopie vornehmen, damit kein alter Einsatz verschwindet.
+    # A record holds the full deployment history; update explicitly via a fresh working
+    # copy so previous deployments are never silently dropped.
     if target.exists():
-        raise HubError('Feldaufnahme für diese Station bereits vorhanden. Einsatzgeschichte vor dem Ersetzen zusammenführen.')
+        raise HubError('Field record already exists for this station. Merge deployment history before replacing.')
     target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='.feldaufnahme-', dir=target.parent) as td:
+    with tempfile.TemporaryDirectory(prefix='.field-import-', dir=target.parent) as td:
         staged = Path(td) / station
         staged.mkdir(mode=0o700)
         original_dir = staged / 'original'
@@ -277,12 +283,12 @@ def import_field(installation, root):
         for relative in photo_paths(value):
             source = safe_file(installation.parent, relative)
             if safe_relative(relative).parts[0] == original_name:
-                raise HubError('Fotoverweis kollidiert mit der Originalaufnahme.')
+                raise HubError('Photo path collides with original installation file.')
             photo = original_dir / safe_relative(relative)
             photo.parent.mkdir(parents=True, exist_ok=True)
             photo.write_bytes(source.read_bytes())
-        # Original und seine relativen Anhänge bilden eine unveränderte Einheit.
-        # Die normalisierte Arbeitsdatei verweist ausdrücklich in diesen Ordner.
+        # Original file and relative attachments form an immutable unit;
+        # normalized working JSON points explicitly into original/.
         for row in [*value['hubs'], *(r for rows in value['deployments'].values() for r in rows)]:
             for name in ('photo', 'code_photo'):
                 if row.get(name):
@@ -293,40 +299,41 @@ def import_field(installation, root):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['sichern', 'wiederherstellen', 'pruefen', 'feldaufnahme'])
-    parser.add_argument('--daten', type=Path)
-    parser.add_argument('--datenbank', type=Path)
+    parser.add_argument('command', choices=list(COMMAND_ALIASES))
+    parser.add_argument('--data', '--daten', dest='data', type=Path)
+    parser.add_argument('--database', '--datenbank', dest='database', type=Path)
     parser.add_argument('--config', type=Path, default=CODE_ROOT / 'config/stations.json')
     parser.add_argument('--installation', type=Path)
     args = parser.parse_args(argv)
+    command = COMMAND_ALIASES[args.command]
     try:
-        if args.command == 'feldaufnahme':
-            if not args.installation or not args.daten:
-                raise HubError('--installation und --daten fehlen.')
-            import_field(args.installation, args.daten)
+        if command == 'import-field':
+            if not args.installation or not args.data:
+                raise HubError('--installation and --data are required.')
+            import_field(args.installation, args.data)
         else:
-            if not args.datenbank:
-                raise HubError('--datenbank fehlt.')
-            if args.command == 'sichern':
-                if not args.daten:
-                    raise HubError('--daten fehlt.')
-                build(args.daten, args.datenbank, json.loads(args.config.read_bytes()))
-            elif args.command == 'wiederherstellen':
-                if not args.daten:
-                    raise HubError('--daten fehlt.')
-                restore(args.datenbank, args.daten)
+            if not args.database:
+                raise HubError('--database is required.')
+            if command == 'build':
+                if not args.data:
+                    raise HubError('--data is required.')
+                build(args.data, args.database, json.loads(args.config.read_bytes()))
+            elif command == 'restore':
+                if not args.data:
+                    raise HubError('--data is required.')
+                restore(args.database, args.data)
             else:
-                db = connect(outside_repo(args.datenbank), readonly=True)
+                db = connect(outside_repo(args.database), readonly=True)
                 try:
                     verify(db)
                 finally:
                     db.close()
-        print('Lokaler Vorgang erfolgreich. Keine Veröffentlichung und kein Live-Abruf.')
+        print('Local operation succeeded. No public release or live API fetch performed.')
     except HubError as exc:
-        print(f'Abbruch: {exc}', file=sys.stderr)
+        print(f'Aborted: {exc}', file=sys.stderr)
         return 2
     except Exception:
-        print('Abbruch: Archiv, Datenbank oder Feldaufnahme ungültig. Keine Ersatzsicherung.', file=sys.stderr)
+        print('Aborted: archive, database, or field record is invalid.', file=sys.stderr)
         return 2
     return 0
 

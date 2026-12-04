@@ -208,7 +208,7 @@ class ArchiveStoreTests(unittest.TestCase):
                 self.add_response(checkout / 'data', fetched=fetched,
                                   pending=cause == 'pending', error=cause == 'error')
                 revision = self.save(checkout)
-                with self.assertRaisesRegex(HubError, 'Teilstand'):
+                with self.assertRaisesRegex(HubError, 'partial'):
                     export(checkout, self.folder / f'blocked-{cause}', DATA_REPO)
                 index = export(checkout, self.folder / f'allowed-{cause}', DATA_REPO, allow_partial=True)
                 self.assertEqual(index['collection_status'], 'partial')
@@ -223,11 +223,11 @@ class ArchiveStoreTests(unittest.TestCase):
                     and not p.name.endswith('.request.json'))
         original = path.read_bytes()
         path.write_bytes(b'SYNTHETIC_CHANGED')
-        with self.assertRaisesRegex(HubError, 'Originale'):
+        with self.assertRaisesRegex(HubError, 'raw originals'):
             self.save()
         path.write_bytes(original)
         path.unlink()
-        with self.assertRaisesRegex(HubError, 'Originale'):
+        with self.assertRaisesRegex(HubError, 'raw originals'):
             self.save()
         self.assertEqual(git(self.remote, 'rev-parse', 'main'), revision)
 
@@ -235,12 +235,12 @@ class ArchiveStoreTests(unittest.TestCase):
         _, revision = self.initialise()
         settings = self.root / 'zugang.json'
         settings.write_text('{"api_key":"SYNTHETIC_PRIVATE_KEY"}', encoding='utf-8')
-        with self.assertRaisesRegex(HubError, 'Fremde Datei'):
+        with self.assertRaisesRegex(HubError, 'Unexpected file'):
             self.save()
         settings.unlink()
         if os.name != 'nt':
             settings.symlink_to(self.config)
-            with self.assertRaisesRegex(HubError, 'Links'):
+            with self.assertRaisesRegex(HubError, 'Symbolic links'):
                 self.save()
         self.assertEqual(git(self.remote, 'rev-parse', 'main'), revision)
 
@@ -251,14 +251,14 @@ class ArchiveStoreTests(unittest.TestCase):
         self.add_response(first / 'data', fetched=CURRENT + timedelta(hours=1), value=1)
         accepted = self.save(first)
         self.add_response(second / 'data', fetched=CURRENT + timedelta(hours=2), value=2)
-        with self.assertRaisesRegex(HubError, 'Schreibkonflikte'):
+        with self.assertRaisesRegex(HubError, 'write conflicts'):
             self.save(second)
         self.assertEqual(git(self.remote, 'rev-parse', 'main'), accepted)
         self.assertEqual(len(list((second / 'data/reports').glob('*.json'))), 2)
-        # Auch eine Wiederholung ohne weitere lokale Änderungen muss scheitern.
-        with self.assertRaisesRegex(HubError, 'Schreibkonflikte'):
+        # Retrying without new local edits must still fail.
+        with self.assertRaisesRegex(HubError, 'write conflicts'):
             self.save(second)
-        with self.assertRaisesRegex(HubError, 'nicht als entfernter'):
+        with self.assertRaisesRegex(HubError, 'not pushed'):
             export(second, self.folder / 'unpushed', DATA_REPO)
 
     def test_temporary_push_failure_can_be_retried_without_new_files(self):
@@ -302,7 +302,7 @@ class ArchiveStoreTests(unittest.TestCase):
         self.initialise()
         table = next(self.root.rglob('*.csv'))
         table.write_text('SYNTHETIC_DIRTY', encoding='utf-8')
-        with self.assertRaisesRegex(HubError, 'unveränderten'):
+        with self.assertRaisesRegex(HubError, 'unmodified'):
             export(self.checkout, self.folder / 'exports', DATA_REPO)
         # Ein eigener initialisierter Leerbestand ohne Bericht.
         self.run_git('init', '--initial-branch=main', str(self.folder / 'clean-empty'))
@@ -315,7 +315,7 @@ class ArchiveStoreTests(unittest.TestCase):
         git(clean, 'add', 'data')
         git(clean, '-c', 'user.name=Prüfung', '-c', 'user.email=synthetisch@example.invalid',
             'commit', '-m', 'Synthetischer Leerbestand')
-        with self.assertRaisesRegex(HubError, 'Kein Abrufbericht'):
+        with self.assertRaisesRegex(HubError, 'No collection report'):
             export(clean, self.folder / 'exports', DATA_REPO)
 
     def test_data_repository_must_be_separate_and_without_credentials(self):
@@ -352,7 +352,7 @@ class ArchiveTargetTests(unittest.TestCase):
     def test_missing_target_and_extra_config_keys_fail_without_network_or_secret_echo(self):
         with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {'HUB_ARCHIVE_REPOSITORY': '', 'HUB_ARCHIVE_BRANCH': ''}):
             path = Path(td) / 'archive.json'
-            with self.assertRaisesRegex(HubError, 'Kein Archivziel'):
+            with self.assertRaisesRegex(HubError, 'No archive target'):
                 archive_target(config_path=path)
             path.write_text(json.dumps({'repository': 'synthetisch/archiv', 'token': 'SYNTHETISCH-NICHT-AUSGEBEN'}))
             with self.assertRaises(HubError) as caught:

@@ -1,4 +1,4 @@
-"""Öffentlichen SQLite-Auszug und Dashboard ausschließlich nach Freigabeliste bauen."""
+"""Build public SQLite extracts and dashboard bundles strictly according to the release policy."""
 from __future__ import annotations
 
 import argparse
@@ -61,12 +61,12 @@ def read_policy(path):
     except HubError:
         raise
     except Exception:
-        raise HubError('Freigabeliste ist nicht lesbar oder ungültig.') from None
+        raise HubError('Publication policy file is unreadable or invalid.') from None
 
 
 def validate_policy(value):
     def fail():
-        raise HubError('Freigabeliste ungültig: nur explizite Stationen, Messreihen, Auflösungen und erlaubte Metadaten verwenden.')
+        raise HubError('Invalid publication policy: specify only approved stations, series, cycles, and permitted metadata.')
     def text(v):
         return isinstance(v, str) and bool(v.strip())
     def slug(v):
@@ -105,7 +105,7 @@ def validate_policy(value):
             fields.add(series['field'])
             aliases.add(series['public_id'])
             if not measurement_label(series['field']):
-                raise HubError('Nur dokumentierte Außenmessfelder freigeben; Indoor-, Batterie- und Zusatzdaten sind ausgeschlossen.')
+                raise HubError('Only documented outdoor measurement fields may be published; indoor, battery, and diagnostic fields are excluded.')
             cycles, metadata = series['cycles'], series['metadata']
             if (not isinstance(cycles, list) or not cycles or not all(isinstance(c, str) for c in cycles)
                     or len(cycles) != len(set(cycles)) or set(cycles) - CYCLES):
@@ -114,27 +114,27 @@ def validate_policy(value):
                     or len(metadata) != len(set(metadata)) or set(metadata) - METADATA):
                 fail()
             if metadata and not {'start_utc', 'end_utc'} <= set(metadata):
-                raise HubError('Freigegebene Einsatzmetadaten benötigen auch start_utc und end_utc zur zeitlichen Einordnung.')
+                raise HubError('Published deployment metadata must include both start_utc and end_utc for temporal context.')
             if bool('longitude' in metadata) != bool('latitude' in metadata):
-                raise HubError('Koordinaten nur gemeinsam und ausdrücklich freigeben.')
+                raise HubError('Coordinates must only be published together and explicitly.')
     return value
 
 
 def publish(database, destination, policy, *, allow_partial=False, source_connection=None):
-    """Frische öffentliche Datei; keine Kopie/VACUUM einer privaten Datenbank."""
+    """Create a fresh public SQLite file; never copy or VACUUM a private database."""
     policy = validate_policy(policy)
     destination = outside_repo(destination)
     if destination.exists():
-        raise HubError('Öffentliche Ausgabe braucht einen neuen Zielordner.')
+        raise HubError('Public export requires a new, non-existing output directory.')
     source = source_connection if source_connection is not None else connect(outside_repo(database), readonly=True)
     try:
         if source.execute('PRAGMA user_version').fetchone() != (1,):
-            raise HubError('Unbekanntes Format des Messbestands.')
+            raise HubError('Unsupported source database format.')
         private_meta = {k: json.loads(v) for k, v in source.execute('SELECT key,value FROM metadata')}
         if private_meta.get('collection_status') != 'complete' and not allow_partial:
-            raise HubError('Unvollständiger Datenstand. Nur mit --teilstand ausdrücklich freigeben.')
+            raise HubError('Incomplete collection snapshot. Use --allow-partial to publish explicitly.')
         destination.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix='.freigabe-', dir=destination.parent) as td:
+        with tempfile.TemporaryDirectory(prefix='.public-release-', dir=destination.parent) as td:
             stage = Path(td) / 'public'
             stage.mkdir()
             public = sqlite3.connect(stage / 'public.sqlite3')
@@ -147,21 +147,21 @@ def publish(database, destination, policy, *, allow_partial=False, source_connec
                 meta = {'schema_version': 1, 'created_utc': iso(created), 'version': version,
                         'last_collection_utc': private_meta.get('last_collection_utc'),
                         'collection_status': private_meta['collection_status'],
-                        'notice': 'received bedeutet empfangen, nicht fachlich validiert. Nur ausdrücklich freigegebene Inhalte.'}
+                        'notice': 'received means received from API, not scientifically validated. Only explicitly approved fields are published.'}
                 public.executemany('INSERT INTO metadata VALUES(?,?)', [(k, encoded(v)) for k, v in meta.items()])
                 station_index = []
                 unit_keys, qc_keys = {}, {}
                 cycle_keys = {c: i + 1 for i, c in enumerate(('5min', '30min', '4hour', '1day'))}
-                public.executemany('INSERT INTO cycles VALUES(?,?)', [(v,k) for k,v in cycle_keys.items()])
+                public.executemany('INSERT INTO cycles VALUES(?,?)', [(v, k) for k, v in cycle_keys.items()])
                 for station in policy['stations']:
                     internal, alias = station['station_id'], station['public_id']
                     if not source.execute('SELECT 1 FROM stations WHERE station_id=?', (internal,)).fetchone():
-                        raise HubError('Freigegebene Station fehlt im Vollbestand. Veröffentlichung abgebrochen.')
+                        raise HubError('Approved station is missing from the archive. Publication aborted.')
                     public.execute('INSERT INTO stations VALUES(?,?)', (alias, station['name']))
                     series_index = []
                     selected_series = station['series']
                     if selected_series == 'outdoor_measurements':
-                        # Explizite Stationsfreigabe für Messwerte, ohne Feldmetadaten.
+                        # Explicit station-level outdoor measurement release without field metadata.
                         excluded = station.get('exclude_fields', [])
                         selected_series = []
                         for (field,) in source.execute('SELECT DISTINCT field FROM observations WHERE station_id=? ORDER BY field', (internal,)):
@@ -171,13 +171,14 @@ def publish(database, destination, policy, *, allow_partial=False, source_connec
                             available = {c for (c,) in source.execute('SELECT DISTINCT cycle FROM observations WHERE station_id=? AND field=?', (internal, field))}
                             cycles = [c for c in ('5min', '30min', '4hour', '1day') if c in available]
                             selected_series.append({'field': field, 'public_id': field.replace('_', '-').replace('.', '-'),
-                                                    'label': label, 'unit_label': '', 'cycles': cycles, 'metadata': []})
+                                                    'label': label, 'label_en': measurement_label(field, 'en') or label,
+                                                    'unit_label': '', 'cycles': cycles, 'metadata': []})
                     for series in selected_series:
                         sid = series['public_id']
                         series_key = public.execute('INSERT INTO series(station_id,series_id,api_field,label,unit_label) VALUES(?,?,?,?,?)', (alias, sid, series['field'], series['label'], series['unit_label'])).lastrowid
                         count, ranges, latest = 0, {}, None
                         for cycle in series['cycles']:
-                            # Ausschließlich parametrisierte Auswahl exakter API-Felder.
+                            # Parameterized exact API field selection only.
                             selected = source.execute(
                                 'SELECT timestamp_utc,value,unit_id,unit,cycle,qc FROM observations '
                                 'WHERE station_id=? AND field=? AND cycle=? ORDER BY timestamp_utc',
@@ -195,11 +196,11 @@ def publish(database, destination, policy, *, allow_partial=False, source_connec
                                     bounds = ranges.setdefault(current_cycle, {'from': stamp, 'until': stamp, 'rows': 0})
                                     bounds['until'] = stamp; bounds['rows'] += 1
                                     if latest is None or stamp > latest['timestamp_utc']:
-                                        latest = dict(zip(('timestamp_utc','value','unit_id','unit','cycle','qc'), row))
+                                        latest = dict(zip(('timestamp_utc', 'value', 'unit_id', 'unit', 'cycle', 'qc'), row))
                                     yield (series_key, cycle_keys[current_cycle], stamp, value, unit_keys[pair], qc_keys[qc])
                             public.executemany("INSERT INTO measurements VALUES(?,?,CAST(strftime('%s',?) AS INTEGER),?,?,?)", incoming())
                         if not count:
-                            raise HubError('Freigegebene Messreihe enthält keine Werte in der gewählten Auflösung.')
+                            raise HubError('Approved measurement series has no observations in the selected resolution.')
                         periods = []
                         if series['metadata']:
                             for start, end, record in source.execute(
@@ -212,8 +213,9 @@ def publish(database, destination, policy, *, allow_partial=False, source_connec
                                 approved = {k: values[k] for k in series['metadata']}
                                 public.execute('INSERT INTO periods VALUES(?,?,?,?,?)', (alias, sid, start, end, encoded(approved)))
                                 periods.append(approved)
+                        label_en = series.get('label_en') or measurement_label(series['field'], 'en') or series['label']
                         series_index.append({'id': sid, 'series_key': series_key, 'api_field': series['field'],
-                                             'label': series['label'], 'unit_label': series['unit_label'],
+                                             'label': series['label'], 'label_en': label_en, 'unit_label': series['unit_label'],
                                              'cycles': series['cycles'], 'rows': count, 'ranges': ranges,
                                              'latest': latest, 'periods': periods})
                     station_index.append({'id': alias, 'name': station['name'], 'series': series_index})
@@ -226,11 +228,11 @@ def publish(database, destination, policy, *, allow_partial=False, source_connec
                      'bytes': (stage / database_file).stat().st_size, 'version': version, 'page_size': 4096,
                      'stations': station_index}
             (stage / 'public-index.json').write_text(encoded(index) + '\n', encoding='utf-8')
-            # Eine Datenablage: SQLite. Der Index enthält nur Auswahl und Übersicht.
+            # Single data store: SQLite. The index holds only selection and summary metadata.
             template = Path(__file__).resolve().parent / 'dashboard'
             shutil.copytree(template, stage, dirs_exist_ok=True)
             if sum(p.stat().st_size for p in stage.rglob('*') if p.is_file()) >= MAX_SITE_BYTES:
-                raise HubError('Öffentliche Ausgabe überschreitet das Größenbudget für GitHub Pages. Freigabe verkleinern oder Ablage wechseln.')
+                raise HubError('Public bundle exceeds the GitHub Pages size budget. Reduce selection or change hosting.')
             stage.replace(destination)
         return index
     finally:
@@ -241,32 +243,32 @@ def publish(database, destination, policy, *, allow_partial=False, source_connec
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     inputs = parser.add_mutually_exclusive_group(required=True)
-    inputs.add_argument('--datenbank', type=Path)
-    inputs.add_argument('--archivcheckout', type=Path)
-    parser.add_argument('--ziel', type=Path, required=True)
-    parser.add_argument('--freigabe', type=Path, default=CODE_ROOT / 'config/freigabe.json')
-    parser.add_argument('--teilstand', action='store_true')
+    inputs.add_argument('--database', '--datenbank', dest='database', type=Path)
+    inputs.add_argument('--archive-checkout', '--archivcheckout', dest='archive_checkout', type=Path)
+    parser.add_argument('--output', '--ziel', dest='output', type=Path, required=True)
+    parser.add_argument('--policy', '--freigabe', dest='policy', type=Path, default=CODE_ROOT / 'config/freigabe.json')
+    parser.add_argument('--allow-partial', '--teilstand', dest='allow_partial', action='store_true')
     args = parser.parse_args(argv)
     try:
-        policy = read_policy(args.freigabe)
-        if args.archivcheckout:
+        policy = read_policy(args.policy)
+        if args.archive_checkout:
             from .archive_store import archive_root, git
             from .public_archive import archive_source
-            if git(args.archivcheckout, 'status', '--porcelain', '--untracked-files=all'):
-                raise HubError('Nur einen unveränderten gesicherten Archivcommit freigeben.')
-            if git(args.archivcheckout, 'rev-parse', 'HEAD') != git(args.archivcheckout, 'rev-parse', '@{upstream}'):
-                raise HubError('Der Archivcommit ist nicht entfernt gesichert.')
-            root = archive_root(args.archivcheckout)
+            if git(args.archive_checkout, 'status', '--porcelain', '--untracked-files=all'):
+                raise HubError('Only an unmodified, committed archive state may be published.')
+            if git(args.archive_checkout, 'rev-parse', 'HEAD') != git(args.archive_checkout, 'rev-parse', '@{upstream}'):
+                raise HubError('Archive commit is not pushed to the remote archive repository.')
+            root = archive_root(args.archive_checkout)
             with archive_source(root, policy) as source:
-                index = publish(None, args.ziel, policy, allow_partial=args.teilstand, source_connection=source)
+                index = publish(None, args.output, policy, allow_partial=args.allow_partial, source_connection=source)
         else:
-            index = publish(args.datenbank, args.ziel, policy, allow_partial=args.teilstand)
-        print(f'Öffentlicher Auszug erstellt: {len(index["stations"])} freigegebene Stationen; Stand {index["created_utc"]}.')
+            index = publish(args.database, args.output, policy, allow_partial=args.allow_partial)
+        print(f'Public extract created: {len(index["stations"])} approved stations; generated {index["created_utc"]}.')
     except HubError as exc:
-        print(f'Abbruch: {exc}', file=sys.stderr)
+        print(f'Aborted: {exc}', file=sys.stderr)
         return 2
     except Exception:
-        print('Abbruch: Vollbestand oder Freigabe ungültig. Letzte öffentliche Version beibehalten.', file=sys.stderr)
+        print('Aborted: source archive or policy is invalid. Previous public release remains unchanged.', file=sys.stderr)
         return 2
     return 0
 

@@ -1,4 +1,4 @@
-"""Stationsarchive, Originalantworten und austauschbare Datenpakete."""
+"""Per-station archives, unmodified API responses, and exchangeable data packages."""
 from __future__ import annotations
 
 import csv
@@ -30,9 +30,9 @@ def timestamp(value):
     try:
         result = datetime.fromisoformat(value.replace('Z', '+00:00'))
     except (ValueError, AttributeError):
-        raise HubError('Zeitstempel muss ISO-Format haben, z. B. 2026-12-03T00:00:00Z.') from None
+        raise HubError('Timestamp must be in ISO format, e.g. 2026-12-03T00:00:00Z.') from None
     if result.tzinfo is None:
-        raise HubError('Am Zeitstempel fehlt Z oder ein UTC-Versatz.')
+        raise HubError('Timestamp is missing Z or a UTC offset.')
     return result.astimezone(UTC)
 
 
@@ -57,36 +57,36 @@ def stations(path):
     try:
         config = json.loads(Path(path).read_text(encoding='utf-8-sig'))
     except (OSError, ValueError):
-        raise HubError('Stationskonfiguration fehlt oder ist kein gültiges JSON.') from None
+        raise HubError('Station configuration is missing or not valid JSON.') from None
     return validate_stations(config)
 
 
 def validate_stations(config):
     if not isinstance(config, dict) or config.get('schema_version') != 1 or not isinstance(config.get('stations'), list):
-        raise HubError('Stationskonfiguration braucht schema_version 1 und eine Liste stations.')
+        raise HubError('Station configuration requires schema_version 1 and a stations list.')
     result, seen = [], set()
     for row in config['stations']:
         if not isinstance(row, dict) or set(row) - {'id', 'name', 'enabled', 'fields'}:
-            raise HubError('In stations.json gehören nur id, name, enabled und fields; Gerätekennungen und Schlüssel getrennt ablegen.')
+            raise HubError('stations.json may only contain id, name, enabled, and fields; store device identifiers and keys separately.')
         slug = row.get('id', '')
         if not ID.fullmatch(slug) or slug in seen or slug in {'con','prn','aux','nul',*(f'com{i}' for i in range(1,10)),*(f'lpt{i}' for i in range(1,10))}:
-            raise HubError('Stations-IDs müssen eindeutig sein und aus Kleinbuchstaben, Zahlen und Bindestrichen bestehen.')
+            raise HubError('Station IDs must be unique and use lowercase letters, digits, and hyphens.')
         seen.add(slug)
         if not isinstance(row.get('name'), str) or not row['name'].strip():
-            raise HubError(f'{slug}: Stationsname fehlt.')
+            raise HubError(f'{slug}: station name is missing.')
         if type(row.get('enabled', True)) is not bool:
-            raise HubError(f'{slug}: enabled muss true oder false sein.')
+            raise HubError(f'{slug}: enabled must be true or false.')
         if not isinstance(row.get('fields', 'all'), str) or not re.fullmatch(r'[A-Za-z0-9_.,-]+', row.get('fields', 'all')):
-            raise HubError(f'{slug}: ungültige Auswahl der Messgruppen.')
+            raise HubError(f'{slug}: invalid measurement group selection.')
         if row.get('enabled', True):
             result.append(row)
     return result
 
 
 def windows(start, end, *, max_days=1):
-    """Halboffene UTC-Zeiträume in begrenzte Anfragen ohne Jahreswechsel zerlegen."""
+    """Split half-open UTC intervals into bounded requests without crossing calendar years."""
     if start.microsecond or end.microsecond or start >= end or max_days < 1:
-        raise HubError('Abrufzeitraum muss auf ganze Sekunden begrenzt sein und ein positives Intervall bilden.')
+        raise HubError('Collection range must be whole seconds and form a positive interval.')
     while start < end:
         edge = min(end, datetime.combine(start.date() + timedelta(days=max_days), datetime.min.time(), UTC),
                    datetime(start.year + 1, 1, 1, tzinfo=UTC))
@@ -95,13 +95,13 @@ def windows(start, end, *, max_days=1):
 
 
 def observations(data, start, end, source_hash, cycle='5min'):
-    """Explizite Werte/Einheiten erhalten; keine Stations- oder Sensorbedeutung erfinden."""
-    # Ein leeres JSON-Array enthält ebenso wie ein leeres Objekt keine Messreihen.
-    # Es darf den weiteren historischen Abruf nicht vor dem Stationsbeginn stoppen.
+    """Preserve explicit values and unit IDs without guessing station or sensor semantics."""
+    # An empty JSON array, like an empty object, contains no measurement series
+    # and must not halt historical collection before the station start date.
     if isinstance(data, list) and not data:
         return []
     if not isinstance(data, dict):
-        raise HubError('Historische Messgruppen haben ein unbekanntes Format; erwartet wird ein Objekt oder ein leeres Array.')
+        raise HubError('Historical measurement groups have an unknown format; expected an object or empty array.')
     rows = []
 
     def walk(node, prefix):
@@ -112,12 +112,12 @@ def observations(data, start, end, source_hash, cycle='5min'):
             if isinstance(series, list) and not series:
                 return
             if not isinstance(series, dict):
-                raise HubError(f'{prefix}: unbekanntes Zeitreihenformat.')
+                raise HubError(f'{prefix}: unknown time series format.')
             for epoch, value in series.items():
                 try:
                     t = datetime.fromtimestamp(int(epoch), UTC)
                 except (ValueError, TypeError, OverflowError, OSError):
-                    raise HubError(f'{prefix}: Zeitstempel ist keine Unix-Zeit in Sekunden.') from None
+                    raise HubError(f'{prefix}: timestamp is not a Unix epoch in seconds.') from None
                 if not start <= t < end:
                     continue
                 if value is None or value in ('', '-', '--'):
@@ -139,10 +139,10 @@ def observations(data, start, end, source_hash, cycle='5min'):
 
 
 def archive(root, station, response, start, end, cycle, *, fetched=None):
-    """Unveränderte Originalantwort und herkunftsbezogenen Datenauszug ablegen."""
+    """Store unmodified raw API response and derived provenance-linked daily CSV tables."""
     fetched = fetched or now()
     if not ID.fullmatch(station['id']):
-        raise HubError('Ungültige Stations-ID.')
+        raise HubError('Invalid station ID.')
     sha = digest(response.raw)
     folder = Path(root) / 'stations' / station['id']
     request_time = fetched.strftime('%Y%m%dT%H%M%S%fZ')
@@ -163,7 +163,7 @@ def archive(root, station, response, start, end, cycle, *, fetched=None):
     }
     write_json(request_path, metadata)
     rows = observations(response.payload.get('data'), start, end, sha, cycle)
-    # Pro Zeit/Größe der neueste empfangene Wert; ältere Antworten bleiben im Roharchiv.
+    # Keep the latest received value per timestamp/field/cycle; older raw responses stay intact.
     daily = {}
     for row in rows:
         daily.setdefault(row['timestamp_utc'][:10], []).append(row)
@@ -182,7 +182,7 @@ def archive(root, station, response, start, end, cycle, *, fetched=None):
             writer.writeheader()
             writer.writerows(index[key] for key in sorted(index))
         temporary.replace(path)
-    # Erst nach allen Tabellen gilt das Intervall als erfolgreich bearbeitet.
+    # Mark interval complete only after all daily CSV tables have been atomically written.
     write_json(request_path, {**metadata, 'archive_complete': True, 'rows_received': len(rows)})
     return {'station_id': station['id'], 'rows_received': len(rows), 'raw_sha256': sha,
             'fields': sorted({r['field'] for r in rows}), 'cycle': cycle,
@@ -192,7 +192,7 @@ def archive(root, station, response, start, end, cycle, *, fetched=None):
 
 
 def archive_groups(root, station, response):
-    """Auch die unveränderte Antwort zur Entdeckung der Messgruppen bewahren."""
+    """Preserve the unmodified callback discovery response."""
     fetched = now()
     sha = digest(response.raw)
     folder = Path(root) / 'stations' / station['id']
@@ -208,7 +208,7 @@ def archive_groups(root, station, response):
 
 
 def package(root, config, destination, *, source_archive=None):
-    """Vollständige Stationsarchive je Kalenderjahr; kein Zugang und kein Quellrepo."""
+    """Package per-station archives by calendar year without credentials or source repo files."""
     root, destination = Path(root), Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     index = {'schema_version': 1, 'created_utc': iso(now()), 'stations': [], 'packages': [],
@@ -222,12 +222,12 @@ def package(root, config, destination, *, source_archive=None):
         index['report_file'] = 'abrufbericht.json'
         write_json(destination / 'abrufbericht.json', report)
     active = {s['id']: s for s in config}
-    # Auch früher archivierte, inzwischen deaktivierte Stationen beim nächsten Lauf bewahren.
+    # Retain previously archived stations even if they are currently disabled.
     station_dirs = sorted(p for p in (root / 'stations').glob('*') if p.is_dir())
     for directory in station_dirs:
         slug = directory.name
         if not ID.fullmatch(slug):
-            raise HubError('Ungültiges Stationsverzeichnis im Archiv.')
+            raise HubError('Invalid station directory in archive.')
         station = active.get(slug, {'id': slug, 'name': slug, 'enabled': False})
         index['stations'].append(station)
         years = sorted(p.name for p in (directory / 'raw').glob('[0-9][0-9][0-9][0-9]') if p.is_dir())
@@ -239,27 +239,27 @@ def package(root, config, destination, *, source_archive=None):
             with zipfile.ZipFile(archive_path, 'w', zipfile.ZIP_DEFLATED) as z:
                 for path in sorted(paths):
                     if path.is_symlink():
-                        raise HubError('Symbolische Links sind im Stationsarchiv nicht vorgesehen.')
+                        raise HubError('Symbolic links are not allowed in station archives.')
                     member = path.relative_to(root).as_posix()
                     z.write(path, member)
                     manifest[member] = digest(path.read_bytes())
                 z.writestr('manifest.json', json.dumps({'station': station, 'year': year, 'files': manifest}, ensure_ascii=False, indent=2))
             if archive_path.stat().st_size >= 2 * 1024**3:
-                raise HubError(f'{slug}/{year}: Paket überschreitet die GitHub-Assetgrenze; Veröffentlichung abgebrochen.')
+                raise HubError(f'{slug}/{year}: package exceeds the GitHub asset size limit; export aborted.')
             index['packages'].append({'file': archive_path.name, 'station_id': slug, 'year': year,
                                        'sha256': digest(archive_path.read_bytes()), 'bytes': archive_path.stat().st_size})
     if not index['packages']:
-        raise HubError('Noch keine archivierten Messdaten; kein leeres Datenrelease erzeugt.')
+        raise HubError('No archived measurements yet; refusing to create an empty data release.')
     write_json(destination / 'hub-index.json', index)
     (destination / 'HINWEISE.txt').write_text(
-        'Ecowitt-Datenhub\nZIP je Station und Jahr. raw: unveränderte API-Antworten. tables: abgeleitete UTC-Zeitreihen.\n'
-        'received bedeutet empfangen, nicht fachlich validiert. unit_id ist die Ecowitt-Einheitenkennung.\n'
-        'Geräte-/Kanalzuordnung, Messhöhe und Standortgeschichte werden zusätzlich benötigt.\n', encoding='utf-8')
+        'Ecowitt Data Hub\nZIP per station and year. raw: unmodified API responses. tables: derived UTC time series.\n'
+        'received means received from API, not scientifically validated. unit_id is the Ecowitt unit identifier.\n'
+        'Device/channel assignments, sensor height/depth, and site history are required separately.\n', encoding='utf-8')
     return index
 
 
 def restore(packages, root):
-    """Nur manifestgeprüfte Stationsdateien importieren; kein beliebiges ZIP entpacken."""
+    """Import manifest-verified station archive files only; never unpack arbitrary ZIPs."""
     root = Path(root).resolve()
     package_root = Path(packages)
     expected_packages = {}
@@ -268,41 +268,41 @@ def restore(packages, root):
         try:
             expected_packages = {p['file']: p['sha256'] for p in json.loads(index_path.read_text(encoding='utf-8'))['packages']}
         except (ValueError, KeyError, TypeError):
-            raise HubError('Ungültiger Paketindex.') from None
+            raise HubError('Invalid package index.') from None
         if set(expected_packages) != {p.name for p in package_root.glob('*.zip')}:
-            raise HubError('Download ist unvollständig oder enthält fremde Pakete.')
+            raise HubError('Download is incomplete or contains unexpected packages.')
     for archive_path in sorted(package_root.glob('*.zip')):
         if expected_packages and digest(archive_path.read_bytes()) != expected_packages[archive_path.name]:
-            raise HubError('ZIP-Prüfsumme stimmt nicht mit dem Paketindex überein.')
+            raise HubError('ZIP checksum does not match the package index.')
         with zipfile.ZipFile(archive_path) as z:
             members = z.namelist()
             if len(members) != len(set(members)):
-                raise HubError('Doppelte Einträge im Archiv.')
+                raise HubError('Duplicate entries in archive.')
             try:
                 manifest = json.loads(z.read('manifest.json'))
                 expected = manifest['files']
             except (KeyError, ValueError):
-                raise HubError('Archiv ohne gültiges Dateimanifest.') from None
+                raise HubError('Archive is missing a valid file manifest.') from None
             slug = manifest.get('station', {}).get('id', '')
             if not ID.fullmatch(slug):
-                raise HubError('Archiv ohne gültige Stations-ID.')
+                raise HubError('Archive is missing a valid station ID.')
             for name in expected:
                 p = PurePosixPath(name)
                 if (p.is_absolute() or '..' in p.parts or '\\' in name or ':' in name or len(p.parts) < 4
                         or p.parts[:2] != ('stations', slug) or p.parts[2] not in ('raw', 'tables')):
-                    raise HubError('Unzulässiger Dateipfad im Stationsarchiv.')
+                    raise HubError('Disallowed file path inside station archive.')
                 target = root.joinpath(*p.parts)
                 if not target.resolve().is_relative_to(root):
-                    raise HubError('Dateipfad verlässt das Datenverzeichnis.')
+                    raise HubError('File path escapes the data directory.')
                 raw = z.read(name)
                 if digest(raw) != expected[name]:
-                    raise HubError('Dateiprüfsumme im Stationsarchiv stimmt nicht.')
-            # Erst nach vollständiger Prüfung des Pakets Dateien schreiben.
+                    raise HubError('File checksum inside station archive does not match manifest.')
+            # Write files only after full package verification succeeds.
             for name in expected:
                 target = root.joinpath(*PurePosixPath(name).parts)
                 raw = z.read(name)
                 if target.exists() and digest(target.read_bytes()) != expected[name]:
-                    raise HubError('Abweichende lokale Datei wird nicht durch ein Release überschrieben.')
+                    raise HubError('Refusing to overwrite differing local file from a release package.')
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if not target.exists():
                     target.write_bytes(raw)

@@ -1,4 +1,4 @@
-"""Inkrementelle Abrufplanung aus erfolgreich archivierten Zeiträumen."""
+"""Incremental collection planning based on confirmed archived time ranges."""
 from datetime import timedelta
 import json
 from pathlib import Path
@@ -6,17 +6,17 @@ from pathlib import Path
 from .api import HubError
 from .storage import timestamp, windows
 
-# Aufbewahrung und konservative Anfragegrößen laut offizieller Ecowitt-Dokumentation.
-# 28 Tage liegen auch im kürzesten Monat; Jahresgrenzen werden zusätzlich getrennt.
+# Retention windows and conservative chunk sizes per official Ecowitt API docs.
+# 28 days fits even the shortest calendar month; year boundaries are split separately.
 CYCLES = {'5min': (90, 1), '30min': (365, 7), '4hour': (730, 28), '1day': (1460, 365)}
 
 
 def coverage(root, station):
-    """Nur nach vollständig erfolgreicher Archivierung bestätigte Intervalle verwenden.
+    """Use only intervals confirmed after complete archiving.
 
-    Ein bestätigter Abruf kann leer sein. Er belegt die Bearbeitung einer Anfrage,
-    nicht die Vollständigkeit der Cloud-Messungen. Alte Manifeste ohne Bestätigung
-    werden einmal erneut abgerufen; Rohantworten bleiben dabei erhalten.
+    A confirmed fetch may contain zero observations; it proves the request was
+    processed, not that cloud measurements existed. Legacy manifests without
+    confirmation are fetched once more while retaining existing raw responses.
     """
     result = {cycle: [] for cycle in CYCLES}
     folder = Path(root) / 'stations' / station['id'] / 'raw'
@@ -40,12 +40,12 @@ def coverage(root, station):
                 raise ValueError()
             result[cycle].append((start, end))
         except (OSError, ValueError, KeyError, TypeError, HubError):
-            raise HubError(f'{station["id"]}: Abrufherkunft ist unvollständig oder ungültig. Archiv prüfen.') from None
+            raise HubError(f'{station["id"]}: fetch provenance is incomplete or invalid. Check the archive.') from None
     return result
 
 
 def missing_ranges(start, end, covered, *, overlap=timedelta(days=1)):
-    """Lücken ergänzen und den jüngsten Tag für verspätete Cloud-Werte erneut prüfen."""
+    """Fill gaps and re-check the most recent day for delayed cloud observations."""
     covered = sorted(covered)
     latest = min(end, max((right for _, right in covered), default=start))
     stable_end = max(start, latest - overlap)
@@ -75,8 +75,8 @@ def plan(current, cycle, covered):
     requests = []
     for left, right in missing_ranges(start, current, covered):
         requests.extend(windows(left, right, max_days=chunk_days))
-    # Bei kleinem Anfragelimit zuerst neue Daten sichern. Sonst könnte allein
-    # die wiederholte Überlappung das Budget aufbrauchen und den Erstabruf blockieren.
+    # Under small request budgets, prioritize uncovered intervals first so repeated
+    # overlap windows cannot consume the entire budget and starve initial backfills.
     requests.sort(key=lambda interval: not any(
         max(interval[0], left) < min(interval[1], right) for left, right in uncovered))
     yield from requests
