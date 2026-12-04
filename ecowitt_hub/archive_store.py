@@ -22,6 +22,7 @@ from .storage import ID, iso, now, package, restore, timestamp, validate_station
 CODE_ROOT = Path(__file__).resolve().parents[1]
 STATE = 'archivstand.json'
 ATTRIBUTES = '* -text\n'
+IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.tif', '.tiff'}
 COMMAND_ALIASES = {
     'clone': 'clone', 'holen': 'clone',
     'init': 'init', 'initialisieren': 'init',
@@ -172,6 +173,8 @@ def check_files(root):
             raise HubError('Symbolic links are not permitted in the working archive.')
         if not path.is_file():
             continue
+        if path.suffix.lower() in IMAGE_EXTENSIONS:
+            raise HubError('Binary image files are not permitted in the Git data archive; back up photos via rclone.')
         parts = path.relative_to(root).parts
         allowed = parts in ((STATE,), ('.gitattributes',))
         if parts == ('.gitattributes',) and path.read_bytes() != ATTRIBUTES.encode():
@@ -187,8 +190,7 @@ def check_files(root):
                            and bool(re.fullmatch(r'[0-9]{8}T[0-9]{12}Z-[a-f0-9]{12}'
                                                  r'(?:\.callbacks)?(?:\.request)?\.json', parts[6])))
         if len(parts) >= 3 and parts[0] == 'field' and ID.fullmatch(parts[1]):
-            allowed = (parts[2:] == ('installation.json',)
-                       or (len(parts) >= 4 and parts[2] == 'original'))
+            allowed = parts[2:] == ('installation.json',)
         if not allowed:
             raise HubError('Unexpected file in working archive; only archive products may be saved.')
         if path.stat().st_size >= 100 * 1024**2:

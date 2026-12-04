@@ -23,6 +23,7 @@ NUMBER_PATTERN = re.compile(r'^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$')
 LEGACY_DEFAULTS = {'sensor_code': '', 'code_photo': '', 'assignment_status': 'offen',
                    'assignment_method': '', 'assignment_note': ''}
 SCAN_FIELDS = set(LEGACY_DEFAULTS)
+HEX64_PATTERN = re.compile(r'^[0-9a-f]{64}$')
 ACCESS_CODE_PATTERN = re.compile(r'(^\s*WIFI:|application_key|api_key|(?:^|[?;&\s])(?:access_token|token|password|passwd|secret|authorization)\s*[:=])', re.IGNORECASE)
 
 
@@ -84,9 +85,30 @@ def clean_row(row, fields):
     return result
 
 
+def clean_provenance(provenance):
+    if not isinstance(provenance, dict) or set(provenance) != {'source_file', 'source_sha256', 'photos'}:
+        raise FormularError('Invalid field provenance metadata.')
+    source_file, source_sha, photos = provenance['source_file'], provenance['source_sha256'], provenance['photos']
+    if (not isinstance(source_file, str) or not source_file.strip() or '/' in source_file or '\\' in source_file
+            or not isinstance(source_sha, str) or not HEX64_PATTERN.fullmatch(source_sha)
+            or not isinstance(photos, dict)):
+        raise FormularError('Invalid field provenance metadata.')
+    cleaned_photos = {}
+    for path, sha in sorted(photos.items()):
+        if (not isinstance(path, str) or not path or path.startswith(('/', '\\')) or ':' in path
+                or '\\' in path or '..' in path.split('/')
+                or not isinstance(sha, str) or not HEX64_PATTERN.fullmatch(sha)):
+            raise FormularError('Invalid photo provenance entry.')
+        cleaned_photos[path] = sha
+    return {'source_file': source_file.strip(), 'source_sha256': source_sha, 'photos': cleaned_photos}
+
+
 def validate(value):
     definition = schema()
-    if not isinstance(value, dict) or set(value) != {'schema_version', 'hubs', 'deployments', 'mappings'} or value.get('schema_version') not in (2, 3):
+    required_keys = {'schema_version', 'hubs', 'deployments', 'mappings'}
+    if (not isinstance(value, dict) or not required_keys <= set(value)
+            or set(value) - (required_keys | {'provenance'})
+            or value.get('schema_version') not in (2, 3)):
         raise FormularError('Installation file requires form schema version 2 or 3.')
     if not isinstance(value['deployments'], dict) or set(value['deployments']) != {g['id'] for g in definition['groups']}:
         raise FormularError('Sensor groups do not match the form schema.')
@@ -157,6 +179,8 @@ def validate(value):
                 if (end is None or a < end) and (b is None or start < b):
                     raise FormularError('A confirmed cloud field is assigned multiple times during overlapping periods.')
             cloud_fields.setdefault(key, []).append((start, end))
+    if 'provenance' in value:
+        result['provenance'] = clean_provenance(value['provenance'])
     return result
 
 

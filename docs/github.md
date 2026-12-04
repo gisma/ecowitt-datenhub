@@ -13,6 +13,7 @@ Im **Code-Repo** unter **Settings → Secrets and variables → Actions** einric
 | Secret | `ECOWITT_ARCHIVE_TOKEN` | Auf das Datenrepository beschränkter Token mit **Contents: Read and write** |
 | Variable, optional | `ECOWITT_ARCHIVE_REPOSITORY` | Abweichendes Archivziel als `OWNER/NAME` |
 | Variable, optional | `ECOWITT_ARCHIVE_BRANCH` | Abweichender Branch; Standard `main` |
+| Secret, optional | `RCLONE_CONFIG_GDRIVE_TOKEN` | OAuth-Token-JSON eines lokalen `gdrive`-Remotes für die zusätzliche `rclone`-Sicherung |
 
 Das sichtbare Archivziel steht in `config/archive.json`. Eine nichtleere Actions-Variable überschreibt es; explizite CLI-Argumente haben Vorrang. Ein leer übergebener Repositoryname verwendet den sichtbaren Standard. Groß-/Kleinschreibung des Actions-Variablennamens ist bei der Referenzierung unerheblich.
 
@@ -82,10 +83,11 @@ data/
   stations/<Stations-ID>/
     raw/YYYY/MM/DD/…           unveränderte Originalantworten (.json, .request.json, .callbacks.json)
     tables/YYYY-MM-DD.csv      abgeleitete UTC-Tagestabellen
-  field/<Stations-ID>/         geprüfte private Feldaufnahmen und Anhänge
+  field/<Stations-ID>/
+    installation.json          geprüfte Feldaufnahme ohne Binärfotos (mit SHA-256-Fotoprüfsummen)
 ```
 
-Bereits gesicherte Dateien unter `raw/` dürfen nicht verändert und Archivdateien nicht gelöscht werden. Klartext-Dateien erhalten lesbare Git-Diffs und nutzen Git-Delta-Kompression ohne binäre Datenbank-Snapshots.
+Bereits gesicherte Dateien unter `raw/` dürfen nicht verändert und Archivdateien nicht gelöscht werden. Binäre Bilddateien (`.jpg`, `.jpeg`, `.png`, `.webp`, `.heic`, `.heif`, `.tif`, `.tiff`) werden in `data/` ausdrücklich abgewiesen, damit das Git-Repository über 5 Jahre schlank bleibt. Ist das optionale Secret `RCLONE_CONFIG_GDRIVE_TOKEN` gesetzt, spiegelt der Workflow nach erfolgreicher Git-Sicherung zusätzlich `$RUNNER_TEMP/archive/data` per `rclone sync` nach `gdrive:ecowitt-datenhub-backup/data` (ohne gesetztes Secret wird der Schritt sauber übersprungen). Für die einmalige Google-OAuth-Einrichtung den OAuth-Zustimmungsbildschirm (**OAuth consent screen**) in der Google Cloud Console unbedingt auf **„In production“** stellen, da Refresh-Tokens im Status „Testing“ nach 7 Tagen ablaufen.
 
 GitHub-Zeitpläne können sich verzögern oder ausfallen. Bereits aus der Cloud entfernte Messwerte lassen sich nicht nachholen. [Zeitpläne](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 

@@ -81,6 +81,24 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.ECOWITT_ARCHIVE_TOKEN }}
         run: python -m ecowitt_hub.archive_store sichern --checkout "$RUNNER_TEMP/archive"
+      - name: Check Google Drive backup secret
+        id: gdrive
+        if: always() && steps.save.outcome == 'success'
+        env:
+          HAS_GDRIVE_TOKEN: ${{ secrets.RCLONE_CONFIG_GDRIVE_TOKEN != '' }}
+        run: echo "enabled=$HAS_GDRIVE_TOKEN" >> "$GITHUB_OUTPUT"
+      - name: Back up archive data to Google Drive
+        if: always() && steps.save.outcome == 'success' && steps.gdrive.outputs.enabled == 'true'
+        env:
+          RCLONE_CONFIG_GDRIVE_TYPE: drive
+          RCLONE_CONFIG_GDRIVE_SCOPE: drive
+          RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_CONFIG_GDRIVE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rclone
+          rclone sync "$RUNNER_TEMP/archive/data" "gdrive:ecowitt-datenhub-backup/data"
       - name: Report collection failures
         if: steps.collect.outcome == 'failure'
         run: |

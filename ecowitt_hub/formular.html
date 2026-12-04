@@ -308,7 +308,8 @@ function cleanRow(input,fields){
  }return row;
 }
 function validate(input){
- if(!input||![2,3].includes(input.schema_version)||JSON.stringify(Object.keys(input).sort())!==JSON.stringify(['deployments','hubs','mappings','schema_version']))throw Error(msg().errSchema);
+ const allowedKeys=input&&typeof input==='object'?Object.keys(input).filter(k=>k!=='provenance').sort():[];
+ if(!input||![2,3].includes(input.schema_version)||JSON.stringify(allowedKeys)!==JSON.stringify(['deployments','hubs','mappings','schema_version']))throw Error(msg().errSchema);
  if(!input.deployments||JSON.stringify(Object.keys(input.deployments).sort())!==JSON.stringify(schema.groups.map(g=>g.id).sort()))throw Error(msg().errGroups);
  const result=emptyData(),checkRows=(rows,fields,key)=>{if(!Array.isArray(rows))throw Error(msg().errLists);const ids=new Set();return rows.map(r=>{const row=cleanRow(r,fields);if(ids.has(row[key]))throw Error(msg().errDupId);ids.add(row[key]);return row;});};
  result.hubs=checkRows(input.hubs,schema.hub_fields,'hub_id');if(result.hubs.length>1)throw Error(msg().errSingleHub);const hubIds=new Set(result.hubs.map(h=>h.hub_id)),deps=new Map(),occupied=new Map();

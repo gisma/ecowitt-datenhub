@@ -15,6 +15,7 @@ In the code repository, open **Settings → Secrets and variables → Actions**.
 | Secret | `ECOWITT_APPLICATION_KEY` | The application key from your Ecowitt account |
 | Secret | `ECOWITT_API_KEY` | The API key from the account that owns the station |
 | Secret | `ECOWITT_DEVICES_JSON` | A JSON object mapping each station ID to its device |
+| Secret (optional) | `RCLONE_CONFIG_GDRIVE_TOKEN` | Google Drive OAuth token JSON from `rclone config` for automated off-Git backup |
 
 Enter credentials and device identifiers as secrets in GitHub or in the local credentials file outside the repository. [Ecowitt keys](https://ecowitt-subgqs9hhsx.gorgias.help/en-US/how-do-i-find-my-app-and-api-keys-564812) · [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
@@ -75,7 +76,18 @@ The template starts with an empty public selection and automatic publication tur
 3. Run **Publish public weather data** and open the Pages URL reported by the deployment. Open the dashboard link or append `/dashboard/` to that URL. Check the station list, date range, `DE | EN` language switch, UTC/local display toggle, and CSV download. The dashboard reads the public SQLite file in the browser and offers day, week and month views.
 4. For automatic updates after successful collections, set `"automatic": true` in `config/publication.json`. Leave it at `false` for manual releases. Runs whose latest report still has pending or failed requests are skipped cleanly during backfills unless partial publishing is requested manually.
 
-Both the dashboard and the field form support **DE | EN** language switching. The offline QField project files in `templates/qfield/` (`feldaufnahme.gpkg` + `feldaufnahme.qgs`) and the web form share **schema v3** (including sensor label scans and assignment verification). Store field records and photographs outside the code repository.
+Both the dashboard and the field form support **DE | EN** language switching. The offline QField project files in `templates/qfield/` (`feldaufnahme.gpkg` + `feldaufnahme.qgs`) and the web form share **schema v3** (including sensor label scans and assignment verification). Store field records and photographs outside the code repository; Git stores only photo-free `data/field/<station_id>/installation.json` (with SHA-256 photo hashes).
+
+## 5. Optional Google Drive backup (`rclone`)
+
+To mirror `data/` after each collection run and back up binary field photos outside Git:
+
+1. Create your own Google Cloud OAuth client ID for Google Drive and set the **Google OAuth consent screen publishing status to "In production"** (otherwise Google expires "Testing" refresh tokens after 7 days).
+2. Run `rclone config` locally to create a remote named `gdrive` (`type = drive`) using your OAuth client, then copy the resulting JSON token string (`rclone config dump`) into the GitHub Actions secret `RCLONE_CONFIG_GDRIVE_TOKEN` (never commit tokens to Git). When unset, the workflow skips the Google Drive step cleanly.
+3. Locally, sync reviewed field records and photos in one command:
+   ```bash
+   python -m ecowitt_hub sync-field --installation /path/to/feldaufnahme.gpkg --data-root /path/to/archive/data
+   ```
 
 ## Tests
 

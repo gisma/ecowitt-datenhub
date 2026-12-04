@@ -30,6 +30,7 @@ COMMAND_ALIASES = {
     'package': 'package', 'pakete': 'package',
     'restore': 'restore', 'wiederherstellen': 'restore',
     'download': 'download', 'laden': 'download',
+    'sync-field': 'sync-field', 'feld-sichern': 'sync-field',
 }
 MENU_I18N = {
     'de': {
@@ -416,6 +417,8 @@ def main(argv=None):
     parser.add_argument('--max-requests', type=int, help='Stop and save partial progress after this many history requests')
     parser.add_argument('--ephemeral', '--fluechtig', dest='fluechtig', action='store_true', help='Deprecated no-op flag retained for backward compatibility')
     parser.add_argument('--package-dir', '--paketordner', dest='package_dir', type=Path)
+    parser.add_argument('--installation', type=Path, help='Local field installation JSON or GeoPackage for sync-field')
+    parser.add_argument('--rclone-remote', default='gdrive:ecowitt-datenhub-backup', help='rclone remote target for field media backup')
     parser.add_argument('--lang', '--language', dest='lang', choices=['de', 'en'], help='UI language for interactive menu (de or en)')
     args = parser.parse_args(argv)
     command = COMMAND_ALIASES[args.command]
@@ -445,6 +448,15 @@ def main(argv=None):
             collect(args, config)
         elif command == 'status':
             status(args, config, lang=lang)
+        elif command == 'sync-field':
+            from .database import sync_field
+            if not args.installation:
+                raise HubError('--installation is required for sync-field.')
+            outcome = sync_field(args.installation, data_root(args, config), rclone_remote=args.rclone_remote)
+            if outcome['media_synced']:
+                print(f'Field metadata updated ({outcome["installation_json"]}) and raw recording + {outcome["photos_count"]} photo(s) synced to {outcome["remote_target"]}.')
+            else:
+                print(f'Notice: local photo-free metadata updated ({outcome["installation_json"]}); media backup skipped ({outcome["reason"]}).')
         else:
             if not args.package_dir:
                 raise HubError('--package-dir is required.')

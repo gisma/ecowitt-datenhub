@@ -85,15 +85,28 @@ python -m ecowitt_hub.database restore --database /PFAD/AUSSERHALB/vollbestand.s
 
 Die bisherigen deutschen Unterbefehle und Schalter (`sichern`, `pruefen`, `wiederherstellen`, `--daten`, `--datenbank`) bleiben als Aliase erhalten. Alle Pfade sind Platzhalter. Die erzeugte Datei ist eine reguläre SQLite-3-Datenbank und lässt sich unter Linux und Windows mit jedem üblichen SQLite-Werkzeug, Python oder R öffnen. Sie enthält private Rohantworten und Feldaufnahmen und gehört daher niemals in öffentliche Repositories oder Releases.
 
-## Feldaufnahmen übernehmen
+## Feldaufnahmen übernehmen und Medien via `rclone` sichern
 
-Die Web-/QField-Aufnahme (Schema v3) muss eine bestätigte Hub-Stations-ID enthalten. Eine vollständige Aufnahme mit ihrer Einsatzgeschichte lokal in das private Archiv (`data/field/<station_id>/`) übernehmen:
+Um das private Git-Datenrepository über 5 Jahre schlank zu halten, speichert Git unter `data/field/<station_id>/` ausschließlich die geprüfte Textdatei `installation.json` (einschließlich Dateinamen und SHA-256-Prüfsummen aller referenzierten Fotos unter `provenance`). Binäre Bilddateien (`fotos/`) und `.gpkg`-Dateien werden in `data/` durch `check_files` ausdrücklich abgewiesen.
+
+Mit dem Ein-Befehl-Workflow `sync-field` (deutscher Alias: `feld-sichern`) werden Metadaten und Mediensicherung gemeinsam ausgeführt:
 
 ```bash
-python -m ecowitt_hub.database import-field --installation /PRIVAT/installation.json --data /PRIVAT/DATENREPO/data
+python -m ecowitt_hub sync-field --installation /PRIVAT/feldaufnahme.gpkg --data-root /PRIVAT/DATENREPO/data
+# oder gleichwertig:
+python -m ecowitt_hub.database sync-field --installation /PRIVAT/installation.json --data /PRIVAT/DATENREPO/data --rclone-remote gdrive:ecowitt-datenhub-backup
 ```
 
-Alternativ funktioniert der bisherige deutsche Alias `feldaufnahme --installation … --daten …`. Statt JSON wird auch das QField-GeoPackage (`feldaufnahme.gpkg`) unterstützt, sofern QGIS/GDAL installiert ist. Originalaufnahme, normalisierte Felder und referenzierte Anhänge werden unverändert erhalten. Pro Station wird eine vollständige Einsatzgeschichte übernommen; ein vorhandener Stand wird nicht stillschweigend ersetzt.
+1. **Lokale Git-Metadaten:** Prüft `.json` oder `.gpkg` (Schema v3), berechnet die SHA-256-Prüfsummen der Originaldatei und aller referenzierten Fotos und aktualisiert `data/field/<station_id>/installation.json` (fotofrei für Git).
+2. **Medien-Backup (`rclone`):** Ist `rclone` installiert und das Ziel-Remote (Standard `gdrive:ecowitt-datenhub-backup`) konfiguriert, synchronisiert der Befehl die Originalaufnahme (`original/…`), `installation.json` und sämtliche referenzierten Fotos nach `<remote>/field/<station_id>/`. Ist `rclone` nicht eingerichtet, bleibt die lokale Metadatenaktualisierung erfolgreich und gibt einen klaren Hinweis aus.
+
+Für den reinen erstmaligen Metadatenimport ohne Überschreiben eines vorhandenen Stands steht weiterhin `import-field` (Alias `feldaufnahme`) bereit.
+
+### Einmalige `rclone`-Einrichtung für Google Drive
+
+1. In der Google Cloud Console eine eigene OAuth-Client-ID für die Google Drive API anlegen und den **OAuth-Zustimmungsbildschirm (OAuth consent screen) auf „In production“** stellen — im Modus „Testing“ verfallen Google-Refresh-Tokens sonst automatisch nach 7 Tagen.
+2. Lokal `rclone config` ausführen und ein Remote namens `gdrive` (`type = drive`) einrichten.
+3. Für das automatische Backup in GitHub Actions (`abrufen.yml`) das erzeugte Token-JSON (`rclone config dump`) als Repository-Secret `RCLONE_CONFIG_GDRIVE_TOKEN` hinterlegen (niemals ins Repo committen). Ist das Secret leer, überspringt der Workflow den `rclone`-Schritt sauber.
 
 ## Datenformat und Grenzen
 

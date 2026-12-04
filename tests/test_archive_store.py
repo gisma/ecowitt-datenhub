@@ -324,19 +324,33 @@ class ArchiveStoreTests(unittest.TestCase):
                 repository_name(value, code_repository='OWNER/CODE')
         self.assertEqual(repository_name(DATA_REPO, code_repository='synthetisch/code'), DATA_REPO)
 
-    def test_field_records_are_saved_directly_in_plaintext_archive(self):
+    def test_field_records_are_saved_directly_in_plaintext_archive_without_binary_images(self):
         from ecowitt_hub import database
+        from ecowitt_hub.archive_store import check_files
         from test_formular import synthetic_installation
         self.initialise()
         value = synthetic_installation()
         value['hubs'][0]['hub_station_id'] = STATION['id']
+        value['hubs'][0]['photo'] = 'fotos/SYNTHETISCH.jpg'
         original = self.folder / 'installation.json'
+        photo = self.folder / 'fotos/SYNTHETISCH.jpg'
+        photo.parent.mkdir()
+        photo.write_bytes(b'SYNTHETIC-JPEG-BYTES-NOT-A-REAL-PHOTO')
         write_json(original, value)
         database.import_field(original, self.root)
         revision = self.save()
         tracked = git(self.checkout, 'ls-tree', '-r', '--name-only', revision).splitlines()
         self.assertIn(f'data/field/{STATION["id"]}/installation.json', tracked)
-        self.assertIn(f'data/field/{STATION["id"]}/original/installation.json', tracked)
+        self.assertFalse(any(p.endswith(('.jpg', '.png', '.gpkg')) or '/original/' in p for p in tracked))
+        # Binary image extensions inside data/ are explicitly rejected by check_files.
+        for ext in ('.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.tif', '.tiff'):
+            stray = self.root / 'field' / STATION['id'] / f'stray{ext}'
+            stray.write_bytes(b'SYNTHETIC-BINARY-IMAGE')
+            try:
+                with self.assertRaisesRegex(HubError, 'Binary image files'):
+                    check_files(self.root)
+            finally:
+                stray.unlink()
 
 
 class ArchiveTargetTests(unittest.TestCase):

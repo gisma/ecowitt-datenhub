@@ -6,7 +6,10 @@ import csv
 import io
 import json
 import os
+import re
+import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -16,11 +19,14 @@ from .storage import COLUMNS, ID, digest, file_digest, iso, now, timestamp, vali
 
 CODE_ROOT = Path(__file__).resolve().parents[1]
 DATABASE = 'vollbestand.sqlite3'
+DEFAULT_RCLONE_REMOTE = 'gdrive:ecowitt-datenhub-backup'
+RCLONE_REMOTE_PATTERN = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]*:[A-Za-z0-9_./-]*$')
 COMMAND_ALIASES = {
     'build': 'build', 'sichern': 'build',
     'restore': 'restore', 'wiederherstellen': 'restore',
     'verify': 'verify', 'pruefen': 'verify',
     'import-field': 'import-field', 'feldaufnahme': 'import-field',
+    'sync-field': 'sync-field', 'feld-sichern': 'sync-field',
 }
 SCHEMA = """
 PRAGMA user_version=1;
@@ -259,51 +265,106 @@ def restore(database, destination):
         db.close()
 
 
-def import_field(installation, root):
-    """Import a validated field record and its relative photos into the private archive."""
+def _prepare_field_record(installation):
     from .felddaten import read_installation, photo_paths, safe_file
-    installation, root = outside_repo(installation), outside_repo(root)
+    installation = outside_repo(installation)
     original, value = read_installation(installation)
     if len(value['hubs']) != 1 or not ID.fullmatch(value['hubs'][0]['hub_station_id']):
         raise HubError('Exactly one hub installation with a valid station ID is required.')
     station = value['hubs'][0]['hub_station_id']
+    photo_sources = {}
+    photo_hashes = {}
+    for relative in photo_paths(value):
+        clean_rel = safe_relative(relative).as_posix()
+        source = safe_file(installation.parent, relative)
+        photo_sources[clean_rel] = source
+        photo_hashes[clean_rel] = digest(source.read_bytes())
+    for row in [*value['hubs'], *(r for rows in value['deployments'].values() for r in rows)]:
+        for name in ('photo', 'code_photo'):
+            if row.get(name):
+                row[name] = safe_relative(row[name].replace('\\', '/')).as_posix()
+    value['provenance'] = {
+        'source_file': installation.name,
+        'source_sha256': digest(original),
+        'photos': photo_hashes,
+    }
+    return station, installation, original, value, photo_sources
+
+
+def _write_field_json(root, station, value, *, replace=False):
     target = root / 'field' / station
-    # A record holds the full deployment history; update explicitly via a fresh working
-    # copy so previous deployments are never silently dropped.
-    if target.exists():
-        raise HubError('Field record already exists for this station. Merge deployment history before replacing.')
+    if target.exists() and not replace:
+        raise HubError('Field record already exists for this station. Merge deployment history before replacing or use sync-field.')
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.field-import-', dir=target.parent) as td:
         staged = Path(td) / station
         staged.mkdir(mode=0o700)
-        original_dir = staged / 'original'
-        original_dir.mkdir()
-        original_name = 'installation' + installation.suffix.lower()
-        (original_dir / original_name).write_bytes(original)
-        for relative in photo_paths(value):
-            source = safe_file(installation.parent, relative)
-            if safe_relative(relative).parts[0] == original_name:
-                raise HubError('Photo path collides with original installation file.')
-            photo = original_dir / safe_relative(relative)
-            photo.parent.mkdir(parents=True, exist_ok=True)
-            photo.write_bytes(source.read_bytes())
-        # Original file and relative attachments form an immutable unit;
-        # normalized working JSON points explicitly into original/.
-        for row in [*value['hubs'], *(r for rows in value['deployments'].values() for r in rows)]:
-            for name in ('photo', 'code_photo'):
-                if row.get(name):
-                    row[name] = 'original/' + row[name].replace('\\', '/')
         (staged / 'installation.json').write_text(encoded(value) + '\n', encoding='utf-8')
+        if target.exists():
+            backup = Path(td) / 'previous'
+            target.replace(backup)
         staged.replace(target)
+    return target / 'installation.json'
+
+
+def import_field(installation, root, *, replace=False):
+    """Write validated photo-free installation.json (with SHA-256 photo provenance) into data/field/<station_id>/."""
+    root = outside_repo(root)
+    station, _, _, value, _ = _prepare_field_record(installation)
+    return _write_field_json(root, station, value, replace=replace)
+
+
+def sync_field(installation, root, *, rclone_remote=DEFAULT_RCLONE_REMOTE):
+    """Update photo-free Git metadata locally and sync raw recording + photos via rclone if configured."""
+    root = outside_repo(root)
+    if (not isinstance(rclone_remote, str) or not RCLONE_REMOTE_PATTERN.fullmatch(rclone_remote)
+            or '..' in rclone_remote.split(':', 1)[1].split('/')):
+        raise HubError('Invalid rclone remote specification (expected REMOTE:PATH).')
+    station, installation_path, original, value, photo_sources = _prepare_field_record(installation)
+    written = _write_field_json(root, station, value, replace=True)
+    rclone_bin = shutil.which('rclone')
+    if not rclone_bin:
+        return {'station_id': station, 'installation_json': str(written),
+                'media_synced': False, 'reason': 'rclone_not_installed'}
+    remote_name = rclone_remote.split(':', 1)[0]
+    env_key = remote_name.upper().replace('-', '_')
+    sub_env = {**os.environ}
+    has_token = bool(sub_env.get(f'RCLONE_CONFIG_{env_key}_TOKEN'))
+    if has_token and not sub_env.get(f'RCLONE_CONFIG_{env_key}_TYPE') and remote_name.lower() == 'gdrive':
+        sub_env['RCLONE_CONFIG_GDRIVE_TYPE'] = 'drive'
+    configured = has_token or bool(sub_env.get(f'RCLONE_CONFIG_{env_key}_TYPE'))
+    if not configured:
+        probe = subprocess.run([rclone_bin, 'listremotes'], capture_output=True, text=True, env=sub_env)
+        configured = probe.returncode == 0 and f'{remote_name}:' in [line.strip() for line in probe.stdout.splitlines()]
+    if not configured:
+        return {'station_id': station, 'installation_json': str(written),
+                'media_synced': False, 'reason': 'remote_not_configured'}
+    remote_target = f'{rclone_remote.rstrip("/")}/field/{station}'
+    with tempfile.TemporaryDirectory(prefix='.field-media-sync-') as td:
+        stage = Path(td)
+        orig_dir = stage / 'original'
+        orig_dir.mkdir(mode=0o700)
+        (orig_dir / installation_path.name).write_bytes(original)
+        (stage / 'installation.json').write_text(encoded(value) + '\n', encoding='utf-8')
+        for rel_posix, src in sorted(photo_sources.items()):
+            dest = stage / rel_posix
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(src.read_bytes())
+        result = subprocess.run([rclone_bin, 'sync', str(stage), remote_target], capture_output=True, env=sub_env)
+        if result.returncode != 0:
+            raise HubError('rclone media backup failed. Check rclone remote configuration and network access.')
+    return {'station_id': station, 'installation_json': str(written), 'media_synced': True,
+            'remote_target': remote_target, 'photos_count': len(photo_sources)}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=list(COMMAND_ALIASES))
-    parser.add_argument('--data', '--daten', dest='data', type=Path)
+    parser.add_argument('--data', '--data-root', '--daten', dest='data', type=Path)
     parser.add_argument('--database', '--datenbank', dest='database', type=Path)
     parser.add_argument('--config', type=Path, default=CODE_ROOT / 'config/stations.json')
     parser.add_argument('--installation', type=Path)
+    parser.add_argument('--rclone-remote', default=DEFAULT_RCLONE_REMOTE)
     args = parser.parse_args(argv)
     command = COMMAND_ALIASES[args.command]
     try:
@@ -311,6 +372,15 @@ def main(argv=None):
             if not args.installation or not args.data:
                 raise HubError('--installation and --data are required.')
             import_field(args.installation, args.data)
+            print('Local operation succeeded. Validated photo-free metadata written; no live API fetch performed.')
+        elif command == 'sync-field':
+            if not args.installation or not args.data:
+                raise HubError('--installation and --data are required.')
+            outcome = sync_field(args.installation, args.data, rclone_remote=args.rclone_remote)
+            if outcome['media_synced']:
+                print(f'Field metadata updated ({outcome["installation_json"]}) and raw recording + {outcome["photos_count"]} photo(s) synced to {outcome["remote_target"]}.')
+            else:
+                print(f'Notice: local photo-free metadata updated ({outcome["installation_json"]}); media backup skipped ({outcome["reason"]}).')
         else:
             if not args.database:
                 raise HubError('--database is required.')
@@ -328,7 +398,7 @@ def main(argv=None):
                     verify(db)
                 finally:
                     db.close()
-        print('Local operation succeeded. No public release or live API fetch performed.')
+            print('Local operation succeeded. No public release or live API fetch performed.')
     except HubError as exc:
         print(f'Aborted: {exc}', file=sys.stderr)
         return 2

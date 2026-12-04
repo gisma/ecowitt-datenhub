@@ -118,19 +118,91 @@ class DatabaseTests(unittest.TestCase):
         database.import_field(original,self.root)
         return value
 
-    def test_field_original_and_relative_photo_remain_a_byte_exact_unit(self):
+    def test_field_import_keeps_photo_hashes_in_json_and_strips_binary_images_from_data(self):
         value=synthetic_installation();value['hubs'][0]['hub_station_id']='synthetisch'
-        value['hubs'][0]['photo']='fotos/SYNTHETISCH.txt'
+        value['hubs'][0]['photo']='fotos/SYNTHETISCH.jpg'
+        value['deployments']['soil'][0]['code_photo']='fotos/AUFKLEBER.png'
         original=self.folder/'installation.json';write_json(original,value)
-        photo=self.folder/'fotos/SYNTHETISCH.txt';photo.parent.mkdir();photo.write_bytes(b'SYNTHETISCHE-ANHANGBYTES-KEIN-ECHTES-FOTO')
+        photo1=self.folder/'fotos/SYNTHETISCH.jpg';photo1.parent.mkdir();photo1.write_bytes(b'SYNTHETISCHE-FOTO-BYTES-1')
+        photo2=self.folder/'fotos/AUFKLEBER.png';photo2.write_bytes(b'SYNTHETISCHE-FOTO-BYTES-2')
         database.import_field(original,self.root);self.build()
+        field_files=[p.relative_to(self.root).as_posix() for p in (self.root/'field').rglob('*') if p.is_file()]
+        self.assertEqual(field_files,['field/synthetisch/installation.json'])
         restored=self.folder/'with-photo';database.restore(self.db,restored)
-        private=restored/'field/synthetisch'
-        self.assertEqual((private/'original/installation.json').read_bytes(),original.read_bytes())
-        original_value=json.loads((private/'original/installation.json').read_bytes())
-        self.assertEqual((private/'original'/original_value['hubs'][0]['photo']).read_bytes(),photo.read_bytes())
-        normalized=json.loads((private/'installation.json').read_bytes())
-        self.assertEqual((private/normalized['hubs'][0]['photo']).read_bytes(),photo.read_bytes())
+        private=restored/'field/synthetisch/installation.json'
+        normalized=json.loads(private.read_bytes())
+        self.assertEqual(normalized['hubs'][0]['photo'],'fotos/SYNTHETISCH.jpg')
+        self.assertEqual(normalized['deployments']['soil'][0]['code_photo'],'fotos/AUFKLEBER.png')
+        self.assertEqual(normalized['provenance'],{
+            'source_file':'installation.json',
+            'source_sha256':digest(original.read_bytes()),
+            'photos':{
+                'fotos/AUFKLEBER.png':digest(photo2.read_bytes()),
+                'fotos/SYNTHETISCH.jpg':digest(photo1.read_bytes()),
+            },
+        })
+        self.assertFalse(any(p.suffix.lower() in ('.jpg','.png') for p in restored.rglob('*')))
+
+    def test_sync_field_works_with_and_without_rclone(self):
+        from ecowitt_hub.__main__ import main as hub_main
+        value=synthetic_installation();value['hubs'][0]['hub_station_id']='synthetisch'
+        value['hubs'][0]['photo']='fotos/SYNTHETISCH.jpg'
+        original=self.folder/'installation.json';write_json(original,value)
+        photo=self.folder/'fotos/SYNTHETISCH.jpg';photo.parent.mkdir();photo.write_bytes(b'SYNTHETIC-DRIVE-PHOTO')
+        # 1) Without rclone installed: updates local installation.json cleanly and skips media sync.
+        out=io.StringIO()
+        with patch('ecowitt_hub.database.shutil.which',return_value=None), contextlib.redirect_stdout(out):
+            rc=database.main(['sync-field','--installation',str(original),'--data-root',str(self.root)])
+        self.assertEqual(rc,0)
+        self.assertIn('media backup skipped (rclone_not_installed)',out.getvalue())
+        saved=json.loads((self.root/'field/synthetisch/installation.json').read_bytes())
+        self.assertEqual(saved['provenance']['photos']['fotos/SYNTHETISCH.jpg'],digest(photo.read_bytes()))
+        # 2) rclone installed, but remote not configured: updates metadata cleanly and skips media sync.
+        value['hubs'][0]['notes']='Aktualisierte synthetische Notiz.'
+        write_json(original,value)
+        def unconfigured_run(cmd,**kwargs):
+            class Res: returncode=0; stdout='other:\n'
+            return Res()
+        out2=io.StringIO()
+        with patch('ecowitt_hub.database.shutil.which',return_value='/usr/bin/rclone'), \
+             patch('ecowitt_hub.database.subprocess.run',side_effect=unconfigured_run), \
+             patch.dict(os.environ,{},clear=False), contextlib.redirect_stdout(out2):
+            os.environ.pop('RCLONE_CONFIG_GDRIVE_TOKEN',None)
+            os.environ.pop('RCLONE_CONFIG_GDRIVE_TYPE',None)
+            rc2=hub_main(['feld-sichern','--installation',str(original),'--data-root',str(self.root),
+                          '--settings',str(self.folder/'absent.json')])
+        self.assertEqual(rc2,0)
+        self.assertIn('media backup skipped (remote_not_configured)',out2.getvalue())
+        self.assertEqual(json.loads((self.root/'field/synthetisch/installation.json').read_bytes())['hubs'][0]['notes'],
+                         'Aktualisierte synthetische Notiz.')
+        # 3) rclone configured: stages raw installation + photo and syncs to <remote>/field/synthetisch.
+        staged_snapshot={}
+        calls=[]
+        def configured_run(cmd,**kwargs):
+            calls.append((cmd,kwargs.get('env',{})))
+            if cmd[1]=='listremotes':
+                class Res: returncode=0; stdout='gdrive:\n'
+                return Res()
+            if cmd[1]=='sync':
+                stage_dir=Path(cmd[2])
+                for p in stage_dir.rglob('*'):
+                    if p.is_file():
+                        staged_snapshot[p.relative_to(stage_dir).as_posix()]=p.read_bytes()
+                class Res: returncode=0; stdout=''
+                return Res()
+            raise AssertionError(cmd)
+        out3=io.StringIO()
+        with patch('ecowitt_hub.database.shutil.which',return_value='/usr/bin/rclone'), \
+             patch('ecowitt_hub.database.subprocess.run',side_effect=configured_run), \
+             contextlib.redirect_stdout(out3):
+            rc3=database.main(['sync-field','--installation',str(original),'--data',str(self.root),
+                               '--rclone-remote','gdrive:synthetisch-backup'])
+        self.assertEqual(rc3,0)
+        self.assertEqual(calls[-1][0][3],'gdrive:synthetisch-backup/field/synthetisch')
+        self.assertEqual(staged_snapshot['original/installation.json'],original.read_bytes())
+        self.assertEqual(staged_snapshot['fotos/SYNTHETISCH.jpg'],photo.read_bytes())
+        self.assertIn('installation.json',staged_snapshot)
+        self.assertFalse((self.root/'field/synthetisch/fotos').exists())
 
     def test_metadata_join_and_public_allowlist_remove_private_content_in_file(self):
         self.add_installation();self.build()

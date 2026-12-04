@@ -12,14 +12,15 @@ An explicit publication policy (`config/freigabe.json`) controls the **public SQ
 2. Run **Collect weather data**. Set `ECOWITT_HUB_ENABLED=true` to schedule collection at minute 17 of each hour.
 3. To publish readings, review `config/freigabe.json` (including optional `exclude_fields` opt-outs), select **GitHub Actions** as the publishing source in **Settings → Pages**, and run **Publish public weather data**. With `"automatic": true` in `config/publication.json`, successful collections on the default branch trigger publication. Runs with pending or failed requests are skipped automatically during multi-run backfills unless manually approved with `teilstand`.
 
-The private archive stores plaintext per-station files directly under `data/` (`data/stations/...`, `data/reports/...`, `data/field/...`) with `.gitattributes` byte preservation (`* -text`), readable Git diffs, and Git delta compression. No database passphrase or SQLCipher extra is required.
+The private archive stores plaintext per-station files directly under `data/` (`data/stations/...`, `data/reports/...`, `data/field/...`) with `.gitattributes` byte preservation (`* -text`), readable Git diffs, and Git delta compression. Binary field photographs are explicitly excluded from Git (`data/field/<station_id>/installation.json` retains photo filenames and SHA-256 hashes) so the Git history stays lightweight over a 5-year runtime. When the optional Actions secret `RCLONE_CONFIG_GDRIVE_TOKEN` is configured, each collection run also mirrors `data/` to Google Drive (`gdrive:ecowitt-datenhub-backup/data`).
 
 [GitHub operation (German)](docs/github.md) · [SQLite, publication policy and recovery (German)](docs/sqlite.md) · [Download instructions (German)](docs/downloads.md)
 
 ## Data flow
 
 ```text
-Ecowitt Cloud → incremental collection → private Git archive (data/)
+Ecowitt Cloud → incremental collection → private Git archive (data/, photo-free)
+                                                    ├──► optional rclone backup (Google Drive)
                                                     │
                                           public release policy
                                        (allowlist + exclude_fields)
@@ -29,7 +30,7 @@ Ecowitt Cloud → incremental collection → private Git archive (data/)
                                     DE/EN dashboard and CSV/SQLite downloads
 ```
 
-The private archive contains unmodified original API responses (`raw/`), derived daily CSV tables (`tables/`), collection reports (`reports/`), provenance, and reviewed field records (`field/`). Existing raw originals are immutable and cannot be modified or deleted by the save workflow.
+The private archive contains unmodified original API responses (`raw/`), derived daily CSV tables (`tables/`), collection reports (`reports/`), provenance, and reviewed photo-free field metadata (`field/<station_id>/installation.json`). Existing raw originals are immutable and cannot be modified or deleted by the save workflow.
 
 The dashboard supports **DE | EN** language switching and **UTC / local time** display while keeping UTC storage, date filters, CSV exports, and SQLite downloads. It offers station and measurement selection, charts, day, week and month views, a measurement table, and CSV and SQLite downloads. Units come from the original responses; missing units remain unknown.
 
@@ -54,7 +55,7 @@ A run processes at most 500 historical requests and saves completed work. GitHub
 
 The [QField project files](templates/qfield/) (`feldaufnahme.gpkg` + `feldaufnahme.qgs`) are the primary offline field tool for remote sites (e.g., forests with Mini-DGPS and no mobile network). The [web form](web/index.html) provides an offline/desktop review and editing interface. Both share **schema v3** from `ecowitt_hub/formular_schema.json`, including device sticker scans, label photos, and assignment verification fields, and support **DE | EN** labels (`--lang de|en` for QField generation and a live `DE | EN` toggle in the web form). [QField guide (German)](docs/qfield.md).
 
-Keep JSON records, GeoPackages, and photographs outside the code repository. Use `python -m ecowitt_hub.database import-field` (alias: `feldaufnahme`) to import reviewed records into `data/field/<station_id>/` in the private archive. Confirmed device, channel and cloud-field assignments connect measurements to sensor locations. Use QFieldSync or QFieldCloud (`python -m ecowitt_hub.qfieldcloud`) separately if your workflow requires it. [Field record import (German)](docs/sqlite.md#feldaufnahmen-übernehmen).
+Keep JSON records, GeoPackages, and photographs outside the code repository. Use `ecowitt-hub sync-field` (alias: `feld-sichern`, or `python -m ecowitt_hub.database sync-field`) to update photo-free `data/field/<station_id>/installation.json` (with SHA-256 photo hashes) for Git and—whenever `rclone` is configured—automatically sync the raw `.gpkg`/`.json` and binary photos (`fotos/`) to `<remote>/field/<station_id>/` (default: `gdrive:ecowitt-datenhub-backup`). Confirmed device, channel and cloud-field assignments connect measurements to sensor locations. [Field record sync & rclone setup (German)](docs/sqlite.md#feldaufnahmen-übernehmen-und-medien-via-rclone-sichern).
 
 ## Development & CLI
 
