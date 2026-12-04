@@ -117,3 +117,27 @@ class FormularTests(unittest.TestCase):
             self.assertIn('id="dashboard-link" href="./dashboard/"', page)
             self.assertIn('"stations": [{"id": "synthetisch", "name": "Synthetische Prüfstation"}]', page)
             self.assertNotIn('"id": "inaktiv"', page)
+
+    def test_qfield_template_and_web_form_stay_synchronized_at_schema_v3(self):
+        import sqlite3
+        repo = Path(__file__).resolve().parents[1]
+        qfield = repo / 'templates' / 'qfield'
+        current_schema = schema()
+        self.assertEqual(current_schema['schema_version'], 3)
+        self.assertEqual(json.loads((qfield / 'formular-schema.json').read_text(encoding='utf-8')), current_schema)
+        self.assertEqual(json.loads((qfield / 'installation-leer.json').read_text(encoding='utf-8')), empty())
+        self.assertEqual((qfield / 'webformular.html').read_text(encoding='utf-8'), web_html(station_config=None, dashboard=False))
+        self.assertEqual((repo / 'web' / 'index.html').read_text(encoding='utf-8'), web_html(station_config=None, dashboard=True))
+        expected_deployment_columns = {f['name'] for f in current_schema['deployment_fields']}
+        self.assertTrue({'sensor_code', 'code_photo', 'assignment_status', 'assignment_method', 'assignment_note'} <= expected_deployment_columns)
+        db = sqlite3.connect(qfield / 'feldaufnahme.gpkg')
+        try:
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.assertIn('hubs', tables)
+            self.assertIn('mappings', tables)
+            for group in current_schema['groups']:
+                self.assertIn(group['id'], tables)
+                cols = {row[1] for row in db.execute(f'PRAGMA table_info("{group["id"]}")')}
+                self.assertTrue(expected_deployment_columns <= cols, (group['id'], expected_deployment_columns - cols))
+        finally:
+            db.close()

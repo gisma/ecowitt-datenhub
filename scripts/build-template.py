@@ -66,6 +66,11 @@ def export_template(revision, destination):
         }
         for filename, value in neutral_configs.items():
             (config / filename).write_text(json.dumps(value, indent=2) + '\n', encoding='utf-8')
+        qfield_schema = json.loads((stage / 'templates/qfield/formular-schema.json').read_text(encoding='utf-8'))
+        qfield_empty = json.loads((stage / 'templates/qfield/installation-leer.json').read_text(encoding='utf-8'))
+        hub_schema = json.loads((stage / 'ecowitt_hub/formular_schema.json').read_text(encoding='utf-8'))
+        if qfield_schema != hub_schema or qfield_schema.get('schema_version') != 3 or qfield_empty.get('schema_version') != 3:
+            raise ValueError('templates/qfield is out of sync with ecowitt_hub/formular_schema.json (expected schema_version 3).')
         stage.rename(destination)
 
 

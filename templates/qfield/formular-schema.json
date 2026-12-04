@@ -1,8 +1,8 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "title": "Ecowitt-Installation",
   "crs": "EPSG:4326",
-  "capacity_reference": "GW3000: dokumentierte Datenkanäle, keine Summe physischer Geräte. Kombisensoren können mehrere Gruppen bedienen. Modell, Firmware und tatsächlich aktive Quelle vor Ort prüfen.",
+  "capacity_reference": "Gemeinsames Formular für Ecowitt-Gateways. Der Gruppenkatalog zeigt die GW3000-Obergrenzen; für GW1000 ist Bodenfeuchte auf 8 begrenzt. Modell und Firmware entscheiden über tatsächlich unterstützte Sensoren.",
   "sources": [
     {
       "title": "Ecowitt GW3000 · Compatibility",
@@ -18,6 +18,24 @@
       "title": "Ecowitt GW3000 · Bedienungsanleitung",
       "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
       "checked": "2026-12-04"
+    },
+    {
+      "title": "Ecowitt WH51 · GW1000, acht Kanäle",
+      "url": "https://oss.ecowitt.net/uploads/20250801/WH51%20Deutschsprachiges%20Handbuch.pdf",
+      "checked": "2026-12-04"
+    },
+    {
+      "title": "Ecowitt WH52 · unterstützte Gateways und Kanäle",
+      "url": "https://oss.ecowitt.net/uploads/20260130/WH52UserManual.pdf",
+      "checked": "2026-12-04"
+    },
+    {
+      "title": "Fine Offset · WN1980-Handbuch und Zusatzsensoren",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf"
+    },
+    {
+      "title": "Ecowitt · Empfänger und Gateways",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot"
     }
   ],
   "groups": [
@@ -26,126 +44,218 @@
       "label": "Außenklima",
       "capacity": 1,
       "models": "WS39, WN32/WN32EP, WN64, WS90, WS80, WS69/WN67",
-      "quantities": "Außentemperatur, Außenfeuchte"
+      "quantities": "Außentemperatur, Außenfeuchte",
+      "model_choices": [
+        "WS39",
+        "WN32",
+        "WN32EP",
+        "WN64",
+        "WS90",
+        "WS80",
+        "WS69",
+        "WN67"
+      ]
     },
     {
       "id": "wind",
       "label": "Wind",
       "capacity": 1,
       "models": "WS85, WS90, WS80, WS68, WS69/WN67",
-      "quantities": "Windgeschwindigkeit, Windrichtung, Böen"
+      "quantities": "Windgeschwindigkeit, Windrichtung, Böen",
+      "model_choices": [
+        "WS85",
+        "WS90",
+        "WS80",
+        "WS68",
+        "WS69",
+        "WN67"
+      ]
     },
     {
       "id": "pressure",
       "label": "Luftdruck",
       "capacity": 1,
       "models": "WN32P, WS90P, WS69P, integrierter Hubsensor",
-      "quantities": "Absoluter/relativer Luftdruck"
+      "quantities": "Absoluter/relativer Luftdruck",
+      "model_choices": [
+        "WN32P",
+        "WS90P",
+        "WS69P",
+        "Integrierter Hubsensor"
+      ]
     },
     {
       "id": "light",
       "label": "Licht und UV",
       "capacity": 1,
       "models": "WS90, WS80, WS68, WS69",
-      "quantities": "Licht, UV"
+      "quantities": "Licht, UV",
+      "model_choices": [
+        "WS90",
+        "WS80",
+        "WS68",
+        "WS69"
+      ]
     },
     {
       "id": "rain",
       "label": "Regen · Kippwaage",
       "capacity": 1,
       "models": "WH40/WH40H, WN20, WS69/WN67",
-      "quantities": "Niederschlag"
+      "quantities": "Niederschlag",
+      "model_choices": [
+        "WH40",
+        "WH40H",
+        "WN20",
+        "WS69",
+        "WN67"
+      ]
     },
     {
       "id": "indoor",
       "label": "Innenklima",
       "capacity": 1,
       "models": "WN32P, integrierter Hubsensor",
-      "quantities": "Innentemperatur, Innenfeuchte"
+      "quantities": "Innentemperatur, Innenfeuchte",
+      "model_choices": [
+        "WN32P",
+        "Integrierter Hubsensor"
+      ]
     },
     {
       "id": "piezo",
       "label": "Regen · Piezo",
       "capacity": 1,
       "models": "WS85, WS90",
-      "quantities": "Piezo-Niederschlag"
+      "quantities": "Piezo-Niederschlag",
+      "model_choices": [
+        "WS85",
+        "WS90"
+      ]
     },
     {
       "id": "lightning",
       "label": "Blitz",
       "capacity": 1,
       "models": "WH57",
-      "quantities": "Blitzerkennung, Entfernung, Anzahl"
+      "quantities": "Blitzerkennung, Entfernung, Anzahl",
+      "model_choices": [
+        "WH57"
+      ]
     },
     {
       "id": "globe",
       "label": "Globetemperatur",
       "capacity": 1,
       "models": "WN38",
-      "quantities": "Schwarzkugeltemperatur"
+      "quantities": "Schwarzkugeltemperatur",
+      "model_choices": [
+        "WN38"
+      ]
     },
     {
       "id": "thermo_hygro",
       "label": "Temperatur und Feuchte",
       "capacity": 8,
       "models": "WN31/WN31EP, WN30, WN36 (gemeinsame Kanalgruppe)",
-      "quantities": "Temperatur, je nach Modell Feuchte"
+      "quantities": "Temperatur, je nach Modell Feuchte",
+      "model_choices": [
+        "WN31",
+        "WN31EP",
+        "WH31",
+        "WN30",
+        "WN36"
+      ]
     },
     {
       "id": "temperature",
       "label": "Temperaturfühler",
       "capacity": 8,
       "models": "WN34L/WN34S/WN34D (gemeinsame Kanalgruppe)",
-      "quantities": "Boden-/Wasser-/Sondentemperatur laut tatsächlichem Einsatz"
+      "quantities": "Boden-/Wasser-/Sondentemperatur laut tatsächlichem Einsatz",
+      "model_choices": [
+        "WN34L",
+        "WN34S",
+        "WN34D"
+      ]
     },
     {
       "id": "pm",
       "label": "Feinstaub",
       "capacity": 4,
       "models": "WH41/WH43 (gemeinsame Kanalgruppe)",
-      "quantities": "PM2.5, Luftqualität"
+      "quantities": "PM2.5, Luftqualität",
+      "model_choices": [
+        "WH41",
+        "WH43"
+      ]
     },
     {
       "id": "air_quality",
       "label": "CO₂ und Luftqualität",
       "capacity": 1,
       "models": "WH45/WH46/WH46D (gemeinsame Kanalgruppe)",
-      "quantities": "CO₂, Partikelgrößen je Modell, Temperatur, Feuchte"
+      "quantities": "CO₂, Partikelgrößen je Modell, Temperatur, Feuchte",
+      "model_choices": [
+        "WH45",
+        "WH46",
+        "WH46D"
+      ]
     },
     {
       "id": "soil",
       "label": "Boden",
       "capacity": 16,
       "models": "WH51/WH51L/WH52 (gemeinsame Kanalgruppe)",
-      "quantities": "Bodenfeuchte; WH52 zusätzlich Temperatur und elektrische Leitfähigkeit"
+      "quantities": "Bodenfeuchte; WH52 zusätzlich Temperatur und elektrische Leitfähigkeit",
+      "model_choices": [
+        "WH51",
+        "WH51L",
+        "WH52",
+        "WN51"
+      ]
     },
     {
       "id": "leaf",
       "label": "Blattnässe",
       "capacity": 8,
       "models": "WN35",
-      "quantities": "Blattnässe"
+      "quantities": "Blattnässe",
+      "model_choices": [
+        "WN35"
+      ]
     },
     {
       "id": "leak",
       "label": "Leckage",
       "capacity": 4,
       "models": "WH55",
-      "quantities": "Wassererkennung"
+      "quantities": "Wassererkennung",
+      "model_choices": [
+        "WH55"
+      ]
     },
     {
       "id": "distance",
       "label": "Distanz",
       "capacity": 4,
       "models": "LDS01",
-      "quantities": "Distanz; fachliche Bedeutung gesondert dokumentieren"
+      "quantities": "Distanz; fachliche Bedeutung gesondert dokumentieren",
+      "model_choices": [
+        "LDS01"
+      ]
     },
     {
       "id": "iot",
       "label": "IoT-Inventar",
       "capacity": 16,
       "models": "WFC01/WFC02/AC1100 (gemeinsame Gruppe)",
-      "quantities": "Nur Geräteinventar; keine Steuerbefehle"
+      "quantities": "Nur Geräteinventar; keine Steuerbefehle",
+      "model_choices": [
+        "WFC01",
+        "WFC02",
+        "AC1100"
+      ]
     }
   ],
   "hub_fields": [
@@ -155,28 +265,31 @@
       "type": "text",
       "required": true,
       "section": "Installation",
-      "help": "Dauerhafte lokale Kennung. Der Hub ist die Wurzel dieser Installation."
+      "help": "Vergib eine dauerhafte Kennung für diese Installation. Behalte sie bei einer Umbenennung oder einem Gerätewechsel bei. Die Stations-ID des Datenhubs steht im eigenen Feld."
     },
     {
       "name": "name",
       "label": "Installationsname",
       "type": "text",
       "required": true,
-      "section": "Installation"
+      "section": "Installation",
+      "help": "Trage den lesbaren Namen für deine Feldaufnahme ein. Bei einer Umbenennung änderst du dieses Feld. Die Stations-ID im Datenhub bleibt der Bezug für den Import."
     },
     {
       "name": "model",
       "label": "Hub-/Konsolenmodell",
       "type": "text",
       "required": true,
-      "section": "Installation"
+      "section": "Installation",
+      "help": "Vergleiche das Typenschild der Konsole oder des Gateways mit der Liste. Für eine abweichende Bezeichnung wähle „Anderes Modell“ und trage die Beschriftung ein."
     },
     {
       "name": "firmware",
       "label": "Firmwarestand",
       "type": "text",
       "required": true,
-      "section": "Installation"
+      "section": "Installation",
+      "help": "Übernimm die Versionsnummer aus der Geräteinfo des Hubs, zum Beispiel im Format vX.Y.Z. Ist sie noch nicht bekannt, vermerke „unbekannt“."
     },
     {
       "name": "capacity_checked",
@@ -188,14 +301,14 @@
         "offen": "Noch zu prüfen",
         "bestaetigt": "Am tatsächlichen Modell bestätigt"
       },
-      "help": "Die vollständige GW3000-Referenz ist kein Kompatibilitätsnachweis für andere Modelle."
+      "help": "Wähle „geprüft“ erst, wenn du Modell, Firmware und die tatsächlich unterstützten Kanäle dieser Installation abgeglichen hast."
     },
     {
       "name": "hub_station_id",
       "label": "Stations-ID im Datenhub",
       "type": "text",
       "section": "Installation",
-      "help": "Bestätigte ID aus config/stations.json. Keine automatische Verknüpfung oder Gerätekennung."
+      "help": "Wähle die zugehörige konfigurierte Datenhub-Station. Bei einer weiteren bestätigten Station übernimm ihre exakte Stations-ID. Lass die Zuordnung offen, solange sie unklar ist."
     },
     {
       "name": "longitude",
@@ -204,7 +317,8 @@
       "min": -180,
       "max": 180,
       "required": true,
-      "section": "Hubstandort"
+      "section": "Hubstandort",
+      "help": "Längengrad des Hubs in WGS84-Dezimalgrad. Osten ist positiv, Westen negativ. Einen Punkt als Dezimaltrennzeichen verwenden."
     },
     {
       "name": "latitude",
@@ -214,34 +328,37 @@
       "max": 90,
       "required": true,
       "section": "Hubstandort",
-      "help": "WGS84, EPSG:4326. Sensorstandorte werden unabhängig erfasst."
+      "help": "Breitengrad des Hubs in WGS84-Dezimalgrad. Norden ist positiv, Süden negativ. Verwende die Koordinaten des Hubs selbst."
     },
     {
       "name": "location",
       "label": "Aufstellort des Hubs",
       "type": "text",
       "required": true,
-      "section": "Hubstandort"
+      "section": "Hubstandort",
+      "help": "Beschreibe, wo der Hub wiederzufinden ist, etwa Gebäude, Raum oder Montagepunkt."
     },
     {
       "name": "installed_utc",
       "label": "Aufgestellt seit",
       "type": "timestamp",
       "required": true,
-      "section": "Hubstandort"
+      "section": "Hubstandort",
+      "help": "Datum und Uhrzeit der Aufstellung mit Sekunden und Zeitzone, zum Beispiel im Format JJJJ-MM-TTThh:mm:ss+01:00 für deutsche Winterzeit."
     },
     {
       "name": "photo",
       "label": "Installationsfoto",
       "type": "photo",
       "section": "Dokumentation",
-      "help": "Relativer Dateipfad. Bilddateien zusätzlich zum JSON mitübertragen."
+      "help": "Trage einen relativen Pfad im Projektordner ein, etwa fotos/hub-01.jpg. Lege das Bild separat unter diesem Pfad ab."
     },
     {
       "name": "notes",
       "label": "Notizen zur Installation",
       "type": "multiline",
-      "section": "Dokumentation"
+      "section": "Dokumentation",
+      "help": "Ergänze Besonderheiten wie Stromversorgung, Empfang oder Zugang zum Standort. Halte die Feldaufnahme frei von Passwörtern und Schlüsseln."
     }
   ],
   "deployment_fields": [
@@ -251,14 +368,15 @@
       "type": "text",
       "required": true,
       "section": "Sensor und Kanal",
-      "help": "Eindeutig für eine Kanalbelegung an einem Ort und in einem Zeitraum. Bei Änderung neuer Einsatz."
+      "help": "Eindeutige Kennung dieses Einsatzes. Bei Versetzung oder Austausch erhält der Folgeeinsatz eine eigene Kennung."
     },
     {
       "name": "hub_id",
       "label": "Zugehörige Installation",
       "type": "hub",
       "required": true,
-      "section": "Sensor und Kanal"
+      "section": "Sensor und Kanal",
+      "help": "Wähle die Installation, deren Empfänger den Sensor erfasst. Lege zuerst den Hub im Tab „Hub-Installation“ an."
     },
     {
       "name": "sensor_id",
@@ -266,7 +384,7 @@
       "type": "text",
       "required": true,
       "section": "Sensor und Kanal",
-      "help": "Inventarkennung; bei Kombisensoren in mehreren Gruppen dieselbe physische ID verwenden."
+      "help": "Wähle einen bereits erfassten physischen Sensor oder vergib eine neue Inventarkennung. Derselbe Sensor behält sie bei einer Versetzung und in allen Gruppen eines Kombigeräts."
     },
     {
       "name": "model",
@@ -274,7 +392,7 @@
       "type": "text",
       "required": true,
       "section": "Sensor und Kanal",
-      "help": "Tatsächlich installiertes Modell, nicht aus der Messgröße raten."
+      "help": "Wähle das tatsächlich abgelesene Sensormodell. Bei einer abweichenden Beschriftung wähle „Anderes Modell“. Prüfe Kanal und Gerätekompatibilität am Hub."
     },
     {
       "name": "channel",
@@ -283,14 +401,59 @@
       "min": 1,
       "required": true,
       "section": "Sensor und Kanal",
-      "help": "Kanal am Empfänger prüfen. Ein Einzelkanal erhält 1. Keine automatische API-Feldzuordnung."
+      "help": "Übernimm den am Empfänger überprüften Datenkanal dieser Gruppe. Eine Einzelgruppe hat den Platz 1."
+    },
+    {
+      "name": "sensor_code",
+      "label": "Aufklebercode / Scan",
+      "type": "scan",
+      "section": "Sensor und Kanal",
+      "help": "Übernimm den Inhalt des Geräteaufklebers unverändert. Ein Produktlink ist möglich. Trage die am Empfänger sichtbare Funkkennung separat ein und lass WLAN-Zugangscodes aus."
+    },
+    {
+      "name": "code_photo",
+      "label": "Foto des Sensoraufklebers",
+      "type": "photo",
+      "section": "Sensor und Kanal",
+      "help": "Relativer Pfad zum Foto, auf dem der Aufkleber lesbar ist, etwa fotos/aufkleber-01.jpg."
     },
     {
       "name": "radio_id",
       "label": "Sensor-Funkkennung",
       "type": "text",
       "section": "Sensor und Kanal",
-      "help": "Am Empfänger ablesen, falls verfügbar; keine Zugangsdaten."
+      "help": "Übernimm die Sensor-ID aus der Geräteübersicht des Empfängers. Diese ID belegt zusammen mit der Prüfung die Kanalzuordnung."
+    },
+    {
+      "name": "assignment_status",
+      "label": "Gerät und Kanal zugeordnet",
+      "type": "select",
+      "required": true,
+      "section": "Zuordnung prüfen",
+      "options": {
+        "offen": "Noch nicht eindeutig zugeordnet",
+        "bestaetigt": "Gerät, Funk-ID und Kanal geprüft"
+      },
+      "help": "Wähle „bestätigt“ erst, wenn die Funkkennung eindeutig am angegebenen Kanal geprüft wurde und Prüfmethode sowie Beleg erfasst sind."
+    },
+    {
+      "name": "assignment_method",
+      "label": "So wurde die Zuordnung geprüft",
+      "type": "select",
+      "section": "Zuordnung prüfen",
+      "options": {
+        "aufkleber": "Funk-ID am Gerät stimmt mit Hub überein",
+        "einzeltest": "Eindeutiger Test am einzelnen Sensor",
+        "altbeleg": "Vorhandenes Zuordnungsprotokoll"
+      },
+      "help": "Wähle die tatsächlich verwendete Prüfmethode. Bei einer offenen Zuordnung kannst du das Feld leer lassen."
+    },
+    {
+      "name": "assignment_note",
+      "label": "Prüfnotiz / Beleg",
+      "type": "multiline",
+      "section": "Zuordnung prüfen",
+      "help": "Beschreibe knapp den Prüfschritt, das Datum und das Ergebnis. Halte fest, wie du Gerät, Funkkennung und Kanal verbunden hast."
     },
     {
       "name": "use_status",
@@ -303,7 +466,7 @@
         "empfangen": "Empfangen, andere Quelle hat Vorrang",
         "inaktiv": "Inventar / außer Betrieb"
       },
-      "help": "Bei mehreren Kombisensoren die am Hub tatsächlich ausgewählte Quelle prüfen. Andere Quellen bleiben als Inventar dokumentierbar."
+      "help": "Wähle „Aktive Datenquelle“ für den Sensor, dessen Werte der Hub auf diesem Kanal verwendet. Für andere Geräte wähle den zutreffenden Inventar- oder Empfangsstatus."
     },
     {
       "name": "longitude",
@@ -312,7 +475,8 @@
       "min": -180,
       "max": 180,
       "required": true,
-      "section": "Eigener Messort"
+      "section": "Eigener Messort",
+      "help": "Längengrad am Messfühler in WGS84-Dezimalgrad. Osten ist positiv. Verwende die Position des Fühlers."
     },
     {
       "name": "latitude",
@@ -322,14 +486,15 @@
       "max": 90,
       "required": true,
       "section": "Eigener Messort",
-      "help": "WGS84. Nicht ungeprüft vom Hub übernehmen."
+      "help": "Breitengrad am Messfühler in WGS84-Dezimalgrad. Norden ist positiv. Verwende die Position des Fühlers."
     },
     {
       "name": "site_id",
       "label": "Messort-ID",
       "type": "text",
       "required": true,
-      "section": "Eigener Messort"
+      "section": "Eigener Messort",
+      "help": "Vergib eine Kennung für den tatsächlichen Messort. Beim Austausch am gleichen Ort bleibt sie gleich. Bei einer Versetzung erhält der neue Messort eine eigene Kennung."
     },
     {
       "name": "site_status",
@@ -340,21 +505,24 @@
       "options": {
         "provisorisch": "Provisorisch",
         "dauerhaft": "Dauerhaft"
-      }
+      },
+      "help": "Wähle „Provisorisch“ für einen vorläufigen Messort oder „Dauerhaft“ für eine bestätigte dauerhafte Aufstellung. Der Status gehört zu diesem Einsatz."
     },
     {
       "name": "position_method",
       "label": "Positionsbestimmung",
       "type": "text",
       "required": true,
-      "section": "Eigener Messort"
+      "section": "Eigener Messort",
+      "help": "Beschreibe die Methode der Positionsbestimmung, etwa GNSS mit Tablet oder Kartendigitalisierung."
     },
     {
       "name": "accuracy_m",
       "label": "Positionsunsicherheit (m)",
       "type": "number",
       "min": 0,
-      "section": "Eigener Messort"
+      "section": "Eigener Messort",
+      "help": "Geschätzte horizontale Unsicherheit der Position in Metern. Lass das Feld leer, wenn sie nicht bekannt ist."
     },
     {
       "name": "height_m",
@@ -362,20 +530,22 @@
       "type": "number",
       "min": 0,
       "section": "Einbau",
-      "help": "Höhe oder Tiefe; falls beides unbekannt, Einbau in den Notizen beschreiben."
+      "help": "Höhe des Fühlers über der lokalen Bodenoberfläche in Metern. Nutze bei eingegrabenen Fühlern das Feld für die Tiefe."
     },
     {
       "name": "depth_m",
       "label": "Tiefe unter Boden (m)",
       "type": "number",
       "min": 0,
-      "section": "Einbau"
+      "section": "Einbau",
+      "help": "Positive Tiefe des Fühlers unter der lokalen Bodenoberfläche in Metern. Lass das Höhenfeld dann leer."
     },
     {
       "name": "shield",
       "label": "Schutz / Gehäuse / Einbau",
       "type": "text",
-      "section": "Einbau"
+      "section": "Einbau",
+      "help": "Beschreibe Strahlungsschutz, Gehäuse oder Art des Einbaus, soweit sie für die Messung relevant sind."
     },
     {
       "name": "orientation_deg",
@@ -383,7 +553,8 @@
       "type": "number",
       "min": 0,
       "max": 359.999999,
-      "section": "Einbau"
+      "section": "Einbau",
+      "help": "Ausrichtung in Grad von geografisch Nord im Uhrzeigersinn, zum Beispiel 90 für Osten. Bei bedeutungsloser Ausrichtung leer lassen."
     },
     {
       "name": "start_utc",
@@ -391,33 +562,36 @@
       "type": "timestamp",
       "required": true,
       "section": "Einsatzzeit",
-      "help": "ISO 8601 mit Sekunden und Zeitzone. Tatsächlicher Beginn."
+      "help": "Tatsächlicher Einsatzbeginn mit Sekunden und Zeitzone im Format JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz."
     },
     {
       "name": "end_utc",
       "label": "Gültig bis (exklusiv)",
       "type": "timestamp",
       "section": "Einsatzzeit",
-      "help": "Leer bedeutet noch aktiv. Bei Versetzung alten Zeitraum schließen."
+      "help": "Erster Zeitpunkt, zu dem dieser Einsatz nicht mehr galt. Datum und Uhrzeit mit Sekunden und Zeitzone angeben. Bei laufendem Einsatz leer lassen."
     },
     {
       "name": "observer",
       "label": "Aufgenommen durch",
       "type": "text",
       "required": true,
-      "section": "Dokumentation"
+      "section": "Dokumentation",
+      "help": "Trage den Namen oder das vereinbarte Kürzel der aufnehmenden Person ein."
     },
     {
       "name": "photo",
       "label": "Sensor-/Standortfoto",
       "type": "photo",
-      "section": "Dokumentation"
+      "section": "Dokumentation",
+      "help": "Relativer Pfad zum Foto vom Einbau und Messort, etwa fotos/messort-01.jpg. Lege die Bilddatei separat ab."
     },
     {
       "name": "notes",
       "label": "Gelände, Vegetation und Besonderheiten",
       "type": "multiline",
-      "section": "Dokumentation"
+      "section": "Dokumentation",
+      "help": "Beschreibe Gelände, Vegetation, Abschattung, Änderungen oder andere Umstände, die für diese Messung wichtig sind."
     }
   ],
   "mapping_fields": [
@@ -426,35 +600,39 @@
       "label": "Messgrößen-ID",
       "type": "text",
       "required": true,
-      "section": "Messgröße"
+      "section": "Messgröße",
+      "help": "Vergib eine eindeutige Kennung für diese Messgröße an diesem Einsatz."
     },
     {
       "name": "deployment_id",
       "label": "Zugehöriger Einsatz",
       "type": "deployment",
       "required": true,
-      "section": "Messgröße"
+      "section": "Messgröße",
+      "help": "Wähle den Sensor-Einsatz mit dem passenden Messort und der passenden Gültigkeitszeit. Bei einem Kombisensor kann ein Einsatz mehrere Messgrößen haben."
     },
     {
       "name": "variable",
       "label": "Fachliche Messgröße",
       "type": "text",
       "required": true,
-      "section": "Messgröße"
+      "section": "Messgröße",
+      "help": "Trage die fachliche Messgröße ein, beispielsweise Bodentemperatur oder volumetrische Bodenfeuchte."
     },
     {
       "name": "unit",
       "label": "Tatsächliche Einheit",
       "type": "text",
       "required": true,
-      "section": "Messgröße"
+      "section": "Messgröße",
+      "help": "Übernimm die dokumentierte Einheit des Werts, zum Beispiel °C, % oder hPa. Begründe abweichende Schreibweisen in den Hinweisen."
     },
     {
       "name": "api_field",
       "label": "Vollständiges Cloud-Feld",
       "type": "text",
       "section": "Cloud-Zuordnung",
-      "help": "Nur tatsächlich beobachtetes Feld aus der lesenden API, einschließlich Unterfeld. Kein Vorschlag aus Kanalnummern."
+      "help": "Übernimm den vollständigen Feldnamen aus einem echten API-Nachweis einschließlich Gruppe und Unterfeld. Lass das Feld bei unklarer Zuordnung offen."
     },
     {
       "name": "verification",
@@ -465,14 +643,15 @@
       "options": {
         "offen": "Zuordnung offen",
         "bestaetigt": "Gerät, Kanal und Feld bestätigt"
-      }
+      },
+      "help": "Wähle „bestätigt“, wenn du den Zusammenhang zwischen diesem Einsatz und dem vollständigen Cloud-Feld nachweisen kannst."
     },
     {
       "name": "evidence",
       "label": "Nachweis der Zuordnung",
       "type": "text",
       "section": "Cloud-Zuordnung",
-      "help": "Bei bestätigter Zuordnung erforderlich: Verweis auf Aufnahme-/Prüfprotokoll ohne Schlüssel."
+      "help": "Nenne das konkrete Prüfprotokoll oder den Nachweis, mit Datum und gegebenenfalls Dateiname. Für bestätigte Cloud-Zuordnungen ist der Nachweis erforderlich."
     },
     {
       "name": "time_support",
@@ -486,7 +665,8 @@
         "interval_start": "Intervallanfang",
         "interval_center": "Intervallmitte",
         "interval_end": "Intervallende"
-      }
+      },
+      "help": "Wähle, ob der Zeitstempel einen einzelnen Messzeitpunkt oder den Beginn, die Mitte oder das Ende eines Intervalls bezeichnet. Wähle bei fehlender Dokumentation „unbekannt“."
     },
     {
       "name": "interval_seconds",
@@ -494,13 +674,370 @@
       "type": "integer",
       "min": 1,
       "max": 2147483647,
-      "section": "Zeitbezug"
+      "section": "Zeitbezug",
+      "help": "Zeitabstand zwischen Aufzeichnungen in Sekunden, zum Beispiel 300 für fünf Minuten. Bei unbekanntem Intervall leer lassen."
     },
     {
       "name": "notes",
       "label": "Hinweise zur Messgröße",
       "type": "multiline",
-      "section": "Dokumentation"
+      "section": "Dokumentation",
+      "help": "Ergänze Besonderheiten zur Messgröße, Einheit oder zeitlichen Aggregation."
     }
-  ]
+  ],
+  "model_limits": {
+    "GW1000": {
+      "soil": 8
+    }
+  },
+  "hub_models": [
+    "GW1000",
+    "GW1100",
+    "GW1200",
+    "GW2000",
+    "GW3000",
+    "WS6210",
+    "WN1820",
+    "WN1821",
+    "WN1920",
+    "WN1980",
+    "WS3800",
+    "WS3820",
+    "WS3900",
+    "WS3910",
+    "HP2550",
+    "HP2560",
+    "HP3500"
+  ],
+  "model_references": {
+    "AC1100": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"
+    },
+    "GW1000": {
+      "title": "Herstellerübersicht für Gateways und Konsolen",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot"
+    },
+    "GW1100": {
+      "title": "GW1100-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20241112/GW1100%20Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/GW1100_591e38aa-a707-4d57-a950-cf2eeda16958.jpg?v=1770087315&width=200",
+      "product": "https://shop.ecowitt.com/products/gw1100"
+    },
+    "GW1200": {
+      "title": "GW1200 · Anleitung und Datenblatt",
+      "url": "https://www.ecowitt.com/shop/goodsDetail/299",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/GW1200-1.jpg?v=1716887960&width=200",
+      "product": "https://shop.ecowitt.com/products/gw1200"
+    },
+    "GW2000": {
+      "title": "GW2000 · Herstellerunterlagen",
+      "url": "https://www.ecowitt.com/main/product/178?series_name=GW2000",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/1.jpg?v=1651111157&width=200",
+      "product": "https://shop.ecowitt.com/products/gw2000"
+    },
+    "GW3000": {
+      "title": "GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/GW3000-_-1600x1600_74fa14c1-67d5-4ba2-8acf-14b804f74bee.jpg?v=1751342041&width=200",
+      "product": "https://shop.ecowitt.com/products/gw3000"
+    },
+    "HP2550": {
+      "title": "Herstellerübersicht für Gateways und Konsolen",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/1-2_e5b08435-ae6c-4292-b231-d9cf69a6af6f.jpg?v=1757402595&width=200",
+      "product": "https://shop.ecowitt.com/products/hp2550_c",
+      "image_model": "HP2550_C"
+    },
+    "HP2560": {
+      "title": "Herstellerübersicht für Gateways und Konsolen",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/2560_3b64ff6c-41ec-46c0-9ab3-c5c0143d7ba3.jpg?v=1658199007&width=200",
+      "product": "https://shop.ecowitt.com/products/hp2560_c",
+      "image_model": "HP2560_C"
+    },
+    "HP3500": {
+      "title": "Herstellerübersicht für Gateways und Konsolen",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot"
+    },
+    "Integrierter Hubsensor": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"
+    },
+    "LDS01": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/LDS01_5bdedaa9-cf71-420c-b525-4febe9327021.jpg?v=1796369615&width=200",
+      "product": "https://shop.ecowitt.com/products/lds01"
+    },
+    "WFC01": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WFC01_-_1600X1600_d2590245-df00-4b19-863d-9864dbf73f7f.jpg?v=1718101259&width=200",
+      "product": "https://shop.ecowitt.com/products/wittflow-wfc01"
+    },
+    "WFC02": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WFC02-1.jpg?v=1743067156&width=200",
+      "product": "https://shop.ecowitt.com/products/wfc02"
+    },
+    "WH31": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WN31_d012178c-a55f-4e6d-9a2f-dd5b62eed82c.jpg?v=1755585812&width=200",
+      "product": "https://shop.ecowitt.com/products/wn31",
+      "image_model": "WN31 / WH31"
+    },
+    "WH40": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11"
+    },
+    "WH40H": {
+      "title": "Ecowitt · Sensorkatalog mit Datenblättern",
+      "url": "https://shop.ecowitt.com/collections/wifi-sensor/",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/1_7d5d8184-99ef-4e46-b05e-b3622bdf201c.jpg?v=1764918086&width=200",
+      "product": "https://shop.ecowitt.com/products/wh40h"
+    },
+    "WH41": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WH41_1600x1600_Type-C.jpg?v=1761547520&width=200",
+      "product": "https://shop.ecowitt.com/products/wh41"
+    },
+    "WH43": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/png_e685778e-dc08-4249-bfb6-d60decd5b4a5.jpg?v=1639557085&width=200",
+      "product": "https://shop.ecowitt.com/products/wh43"
+    },
+    "WH45": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11"
+    },
+    "WH46": {
+      "title": "WH46 · Herstellerunterlagen",
+      "url": "https://www.ecowitt.com/main/product/296?series_name=WH46"
+    },
+    "WH46D": {
+      "title": "WH46D-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260330/WH46DManual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WH46D-1600x1600-_1_7328edb7-44bb-46f6-89b7-eedb5ffe98ae.jpg?v=1726821260&width=200",
+      "product": "https://shop.ecowitt.com/products/wh46d"
+    },
+    "WH51": {
+      "title": "WH51-Handbuch (Deutsch)",
+      "url": "https://oss.ecowitt.net/uploads/20250801/WH51%20Deutschsprachiges%20Handbuch.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WH51_fe602e66-7048-4b09-b384-a2412c347c30.jpg?v=1718276807&width=200",
+      "product": "https://shop.ecowitt.com/products/wh51"
+    },
+    "WH51L": {
+      "title": "WH51L-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20250228/WH51L.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WH51-1600x1600_1_35513292-bb56-42fb-bb8e-2b7f85269fff.jpg?v=1699859903&width=200",
+      "product": "https://shop.ecowitt.com/products/wh51l"
+    },
+    "WH52": {
+      "title": "WH52-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260130/WH52UserManual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/1_fb1704be-f60b-447d-888e-5760184638da.jpg?v=1766742726&width=200",
+      "product": "https://shop.ecowitt.com/products/wh52"
+    },
+    "WH55": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/WH55.jpg?v=1665556277&width=200",
+      "product": "https://shop.ecowitt.com/products/wh55"
+    },
+    "WH57": {
+      "title": "WH57 · Technische Daten von Fine Offset",
+      "url": "https://www.foshk.com/other_sensors/wh57.html",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WH57_1_1.jpg?v=1763117404&width=200",
+      "product": "https://shop.ecowitt.com/products/wh57"
+    },
+    "WN1820": {
+      "title": "Herstellerübersicht für Gateways und Konsolen",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WN1820_C_1742806099.jpg?v=1744861225&width=200",
+      "product": "https://shop.ecowitt.com/products/wn1820_c",
+      "image_model": "WN1820_C"
+    },
+    "WN1821": {
+      "title": "Herstellerübersicht für Gateways und Konsolen",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot"
+    },
+    "WN1920": {
+      "title": "Herstellerübersicht für Gateways und Konsolen",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WN1920_C-4_9.jpg?v=1763117248&width=200",
+      "product": "https://shop.ecowitt.com/products/wn1920",
+      "image_model": "WN1920_C"
+    },
+    "WN1980": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/8b7b09483cd83ef512c6f9f2eb95513b.jpg?v=1668509534&width=200",
+      "product": "https://shop.ecowitt.com/products/wn1980_c",
+      "image_model": "WN1980_C"
+    },
+    "WN20": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/2_db86b0b6-a7ea-446d-a5ec-9e24bf8052ff.jpg?v=1757406431&width=200",
+      "product": "https://shop.ecowitt.com/products/wn20"
+    },
+    "WN30": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/png_5f30f3f1-8cb7-46c2-9ca4-d78b0770ae5a.jpg?v=1639557072&width=200",
+      "product": "https://shop.ecowitt.com/products/wn30"
+    },
+    "WN31": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WN31_d012178c-a55f-4e6d-9a2f-dd5b62eed82c.jpg?v=1755585812&width=200",
+      "product": "https://shop.ecowitt.com/products/wn31"
+    },
+    "WN31EP": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"
+    },
+    "WN32": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WN32_1600x1600_44dc4a3a-8880-4710-8828-9f734c724923.jpg?v=1773886006&width=200",
+      "product": "https://shop.ecowitt.com/products/wn32"
+    },
+    "WN32EP": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_5392eef2-eae8-4431-ba2e-6a41af494a2e.jpg?v=1639557031&width=200",
+      "product": "https://shop.ecowitt.com/products/wn32ep",
+      "image_model": "WN32EP / WH32_EP"
+    },
+    "WN32P": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WH32.jpg?v=1773886006&width=200",
+      "product": "https://shop.ecowitt.com/products/wn32p"
+    },
+    "WN34D": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/54470088-4009-465f-ac96-99b9ef5aaeeb.jpg?v=1744273980&width=200",
+      "product": "https://shop.ecowitt.com/products/wn34d"
+    },
+    "WN34L": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WN34L-1600x1600_1.jpg?v=1752127697&width=200",
+      "product": "https://shop.ecowitt.com/products/wn34l"
+    },
+    "WN34S": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WN34S-_1600x1600_6dac2736-f6c3-450b-a0e0-46859b2672bf.jpg?v=1752120115&width=200",
+      "product": "https://shop.ecowitt.com/products/wn34s"
+    },
+    "WN35": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_724b0f8b-8d7c-4ada-b238-7ba1cc7a050f.jpg?v=1639557046&width=200",
+      "product": "https://shop.ecowitt.com/products/wn35"
+    },
+    "WN36": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/1_55f07cfe-6dfd-46db-a95e-6127f5018bbb.jpg?v=1790069087&width=200",
+      "product": "https://shop.ecowitt.com/products/wn36"
+    },
+    "WN38": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/5_0221958b-49fb-4a98-81ea-77658097827d.jpg?v=1763629261&width=200",
+      "product": "https://shop.ecowitt.com/products/wn38"
+    },
+    "WN51": {
+      "title": "Fine Offset · Handbuch mit Sensortabelle",
+      "url": "https://www.foshk.com/upload/manual/WN1980-manual.pdf#page=11"
+    },
+    "WN64": {
+      "title": "Ecowitt · Sensorkatalog mit Datenblättern",
+      "url": "https://shop.ecowitt.com/collections/wifi-sensor/",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/Main_91c17b73-7c81-40a8-b5d3-d6dfd2d332a5.jpg?v=1795405244&width=200",
+      "product": "https://shop.ecowitt.com/products/wn64"
+    },
+    "WN67": {
+      "title": "Ecowitt · Sensorübersicht im GW3000-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260320/GW3000Manual.pdf"
+    },
+    "WS3800": {
+      "title": "Herstellerübersicht für Gateways und Konsolen",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot"
+    },
+    "WS3820": {
+      "title": "Herstellerübersicht für Gateways und Konsolen",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot"
+    },
+    "WS39": {
+      "title": "Ecowitt · Kompatibilitätsübersicht für diese Sensorvarianten",
+      "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000"
+    },
+    "WS3900": {
+      "title": "WS3900 · Anleitung und Datenblatt",
+      "url": "https://shop.ecowitt.com/products/ws3900_c",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WS3900_1600x1600_0b4094c7-d41d-48f5-bdf7-3ca3d0667137.jpg?v=1715827246&width=200",
+      "product": "https://shop.ecowitt.com/products/ws3900_c",
+      "image_model": "WS3900_C"
+    },
+    "WS3910": {
+      "title": "Herstellerübersicht für Gateways und Konsolen",
+      "url": "https://github.com/Ecowitt/ha-ecowitt-iot",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WS3910-CO_1600X1600_9271f4af-d423-4c07-9aa9-8d6c9260c985.jpg?v=1715827165&width=200",
+      "product": "https://shop.ecowitt.com/products/ws3910_c",
+      "image_model": "WS3910_C"
+    },
+    "WS6210": {
+      "title": "WS6210-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20250725/WS6210-User%20Manual.pdf"
+    },
+    "WS68": {
+      "title": "Ecowitt · Sensorkatalog mit Datenblättern",
+      "url": "https://shop.ecowitt.com/collections/wifi-sensor/",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/8152.jpg?v=1749718803&width=200",
+      "product": "https://shop.ecowitt.com/products/ws68"
+    },
+    "WS69": {
+      "title": "WS69-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20260224/WS69Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_66a258dd-a402-4451-952e-346d01fe6c24.jpg?v=1639557021&width=200",
+      "product": "https://shop.ecowitt.com/products/ws69"
+    },
+    "WS69P": {
+      "title": "Ecowitt · Kompatibilitätsübersicht für diese Sensorvarianten",
+      "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000"
+    },
+    "WS80": {
+      "title": "Ecowitt · Sensorkatalog mit Datenblättern",
+      "url": "https://shop.ecowitt.com/collections/wifi-sensor/",
+      "image": "https://shop.ecowitt.com/cdn/shop/products/jpg_c5785e25-f48f-43fd-8b03-2f2feea438a2.jpg?v=1764918086&width=200",
+      "product": "https://shop.ecowitt.com/products/ws80"
+    },
+    "WS85": {
+      "title": "Ecowitt · Sensorkatalog mit Datenblättern",
+      "url": "https://shop.ecowitt.com/collections/wifi-sensor/",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WS85_main.jpg?v=1752824352&width=200",
+      "product": "https://shop.ecowitt.com/products/ws85"
+    },
+    "WS90": {
+      "title": "WS90-Handbuch",
+      "url": "https://oss.ecowitt.net/uploads/20251226/WS90%20Manual.pdf",
+      "image": "https://shop.ecowitt.com/cdn/shop/files/WN90LP.jpg?v=1753414543&width=200",
+      "product": "https://shop.ecowitt.com/products/ws90"
+    },
+    "WS90P": {
+      "title": "Ecowitt · Kompatibilitätsübersicht für diese Sensorvarianten",
+      "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000"
+    }
+  }
 }

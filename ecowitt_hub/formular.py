@@ -231,7 +231,7 @@ def main(argv=None):
             from .formular_qgis import exchange
             project, path = outside_repo(args.projekt), outside_repo(args.json)
             count = exchange(project, path, args.command == 'importieren')
-            provenance = {'schema_version': 2, 'operation': args.command,
+            provenance = {'schema_version': 3, 'operation': args.command,
                           'json_file': path.name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                           'records': count, 'created_utc': datetime.now(timezone.utc).isoformat()}
             (project / f'austausch-{uuid4().hex}.json').write_text(json.dumps(provenance, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
