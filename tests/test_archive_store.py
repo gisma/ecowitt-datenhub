@@ -50,6 +50,9 @@ class ReleaseSource:
 
 class ArchiveStoreTests(unittest.TestCase):
     def setUp(self):
+        # Altformat ausdrücklich vor dem verbindlichen Verschlüsselungsstichtag prüfen.
+        clock = patch('ecowitt_hub.database.now', return_value=CURRENT)
+        clock.start(); self.addCleanup(clock.stop)
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.folder = Path(self.temporary.name)

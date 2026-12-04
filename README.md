@@ -1,87 +1,72 @@
 # Ecowitt-Datenhub
 
-Der Hub läuft als **GitHub Action unter Linux**. Er übernimmt beim Erstabruf die gesamte über die offizielle Ecowitt-API verfügbare Messhistorie und ergänzt danach inkrementell. Jede Station bekommt ein eigenes Archiv. Originalantworten, abgeleitete Tagestabellen und Abrufberichte liegen dauerhaft in einem **separaten GitHub-Datenrepository**. Datenpakete werden nur bei ausdrücklich gestarteter Freigabe als **GitHub Release** veröffentlicht. Auf deinem Rechner müssen keine Messdaten gespeichert werden.
+Der Hub sichert die Messhistorie der vier konfigurierten Ecowitt-Stationen über **GitHub Actions**. Er ergänzt inkrementell, erhält Originalantworten und Herkunft und benötigt keinen eigenen Server. Messdaten liegen außerhalb dieses Code-Repos im getrennten Datenrepository.
 
-**Du betreibst den Abruf mit deinen Ecowitt-Schlüsseln. Der Kandidat lädt die bereitgestellten Datenpakete herunter und benötigt diese Schlüssel nicht.** Das Messnetz wird von dir geplant. Die Felddokumentation beschreibt, wo welches Gerät wann stand; die Cloud liefert die Messwerte.
+Aus dem Vollbestand entsteht nach einer Freigabeliste eine **öffentliche SQLite-Datenbank mit Dashboard und Download**. Für E-Forest One, WS3900A-Michelbach, Langendorf 25B und W1000-WIFI23C6 sind die dokumentierten Außenmessreihen freigegeben. Indoor-, Batterie- und Diagnose-/Zusatzdaten bleiben ausgeschlossen. Präzise Feldstandorte, Gerätekennungen und Fotos werden nicht automatisch veröffentlicht.
 
-## Was du einmal einrichtest
+**Umschaltung am 15.12.2026 um 00:00 Uhr Europe/Berlin:** Ab dann werden neue oder aktualisierte Vollbestände ausschließlich mit SQLCipher verschlüsselt dauerhaft gesichert. Bereits vorhandene Vorlaufbestände bleiben bestehen. Die Grenze gilt auch für nachgeladene alte Messwerte. Fehlende oder fehlerhafte Verschlüsselung führt zum Abbruch, nicht zu einer Klartext-Ersatzsicherung.
 
-1. In den [GitHub Actions Secrets](https://github.com/gisma/ecowitt-datenhub/settings/secrets/actions) `ECOWITT_APPLICATION_KEY` und `ECOWITT_API_KEY` anlegen. Die Schlüssel direkt bei GitHub einfügen.
-2. Unter **Actions → Ecowitt-Zugang prüfen → Run workflow** den Zugang testen. Dafür ist noch keine Gerätezuordnung erforderlich; ausgegeben wird nur die Geräteanzahl.
-3. Die vier benannten Stationen stehen in `config/stations.json`. Ihre tatsächlichen Geräte über das zusätzliche Secret `ECOWITT_DEVICES_JSON` zuordnen. [Format und Einrichtung](docs/github.md).
-4. Ein separates, mit README initialisiertes Datenrepository einrichten. Das Projektziel ist in `config/archive.json` als `gisma/ecowitt-data` hinterlegt. Bei einem anderen Ziel die Datei oder die überschreibende Actions-Variable `ECOWITT_ARCHIVE_REPOSITORY=OWNER/NAME` ändern. Das Secret `ECOWITT_ARCHIVE_TOKEN` braucht Schreibrecht auf dieses Datenrepository. [Einrichtung und Umstellung](docs/github.md#1-dauerhaftes-datenrepository-einrichten).
-5. Unter **Actions → Wetterdaten abrufen → Run workflow** den Erstabruf starten. Ein bisheriges Datenrelease wird einmalig geprüft übernommen. Bericht und Sicherungscommit im Datenrepository kontrollieren.
-6. Die Repository-Variable `ECOWITT_HUB_ENABLED=true` setzen. Danach ergänzt der Workflow den Bestand stündlich zur Minute 17.
-7. Bei Bedarf **Actions → Datenstand veröffentlichen → Run workflow** starten. Nur diese Action erzeugt ein Datenrelease für die Auswertung.
+## Einrichtung und Bedienung
 
-Für diesen Betrieb brauchst du lokal weder Python noch das Startmenü. Die Workflows müssen auf dem Standardbranch des GitHub-Repos vorhanden sein. [Vollständige Einrichtung](docs/github.md).
+1. Die bestehende Ecowitt-/Archivkonfiguration einrichten: [GitHub-Betrieb](docs/github.md).
+2. Das zusätzliche Actions Secret `ECOWITT_DATABASE_PASSPHRASE` vor dem Stichtag setzen. Es muss getrennt vom Datenrepository verwahrt werden; nicht hier oder in Befehlsargumenten eintragen.
+3. Unter **Settings → Pages → Source** **GitHub Actions** wählen.
+4. **Wetterdaten abrufen** starten. Mit `ECOWITT_HUB_ENABLED=true` läuft der Abruf stündlich zur Minute 17.
+5. **Datenstand veröffentlichen** erstellt einen öffentlichen SQLite-Auszug und das Dashboard auf GitHub Pages. Nach erfolgreichen Abrufen startet diese Veröffentlichung auch automatisch. Unvollständige Stände benötigen eine ausdrückliche manuelle Freigabe.
 
-## So bleiben die Stationen getrennt
+[SQLite, Freigaben, Stichtag und Wiederherstellung](docs/sqlite.md) · [Daten herunterladen](docs/downloads.md) · [Prüfstand](docs/pruefstand.md)
+
+## Datenweg
 
 ```text
-data/                          dauerhaft im separaten Datenrepository
-  stations/
-    siefen-wiese/               Beispiel eines selbst gewählten Namens
-      raw/2026/12/01/           unveränderte API-Antworten und Abrufherkunft
-      tables/2026-12-01.csv     daraus abgeleitete UTC-Tabelle
-    siefen-wald/
-      raw/...
-      tables/...
-  reports/                     Abrufberichte über alle Stationen und Läufe
-  archivstand.json             Stationskonfiguration und Herkunft des Arbeitsbestands
+Ecowitt-Cloud → inkrementeller Abruf → vollständiger Bestand
+                                           │
+                     ab dem Stichtag: verschlüsselte SQLite-Sicherung
+                                           │
+                              Freigabeliste für Außenmesswerte
+                                           │
+                           öffentlicher SQLite-Auszug
+                                           │
+                              Dashboard und Downloads
 ```
 
-Die dargestellten Stationsnamen und Daten sind nur Beispiele. Tatsächliche Stationen werden erst bei der Einrichtung zugeordnet.
+Der Vollbestand enthält stationsweise Originalantworten und Tabellen, Abrufberichte, Feldmetadaten und zeitabhängige Sensorzuordnungen. Ab dem Stichtag liegt er im Datenrepository unter `sealed/`: verschlüsselte Dateistücke und ein Prüfsummenmanifest ergeben zusammen eine vollständige SQLCipher-Datenbank. Der temporäre Klartext-Arbeitsbestand bleibt auf dem Runner. Fehlerartefakte enthalten ausschließlich eine erfolgreich geprüfte verschlüsselte Zusatzsicherung.
 
-[Aufbau und Bedeutung der Daten](docs/daten.md) · [Datenpakete verwenden](docs/downloads.md) · [Prüfstand und offene Punkte](docs/pruefstand.md)
+Das Dashboard bietet Stationswahl, Kacheln der freigegebenen Messgrößen, Zeitreihen, Datums-/Auflösungswahl, Messwerttabelle und CSV-/SQLite-Download. Es zeigt den tatsächlichen gespeicherten Datenstand, keine behauptete Live-Verbindung. Einheiten werden aus den Originalantworten übernommen. Eine fehlende Einheit bleibt unbekannt.
 
-## Feldaufnahme im Web und mit QField
+Der öffentliche Auszug wird als neue Datenbank aus erlaubten Inhalten gebaut. Der bisherige öffentliche ZIP-Ausgabeweg wird dadurch ersetzt. Vorhandene ZIP-Vorlaufreleases bleiben mit dem Downloadclient nutzbar. Öffentlich freigegebene Downloads enthalten keine privaten API-Originalantworten.
 
-Das [Webformular](web/index.html) und die [leere QField-Vorlage](templates/qfield/) beschreiben eine Hub-Installation mit getrennten Sensorstandorten. Die 18 Sensorgruppentabs bilden die dokumentierte GW3000-Kapazitätsreferenz einschließlich Boden, Temperatur, Blattnässe, Luftqualität und IoT-Inventar ab. Modell und Firmware müssen am tatsächlichen Hub geprüft werden. Messgrößen und bestätigte Cloud-Zuordnungen werden je Sensorbelegung dokumentiert; ein Kombigerät kann dieselbe physische Sensor-ID in mehreren Gruppen führen.
+## Abruf und Herkunft
 
-[Anleitung für QField, Webformular und Austausch](docs/qfield.md). Vorlagen vor der Aufnahme vollständig in einen Ordner außerhalb des Code-Repos kopieren. Sie enthalten keine Messwerte. Die zeitabhängige Feldzuordnung dokumentiert den Einsatz und verändert den automatischen Messdatenabruf noch nicht.
+Der Erstabruf übernimmt die verfügbare Historie; weitere Läufe ergänzen Lücken und prüfen den letzten Anschlusstag erneut. Alle Auflösungen bleiben getrennt:
 
-## Automatischer Abruf auf GitHub
-
-Jeder Lauf lädt den aktuellen Arbeitsbestand aus dem separaten Datenrepository, ermittelt fehlende erfolgreich archivierte Zeiträume je Station, Messgruppenauswahl und Auflösung und ergänzt bis zum aktuellen UTC-Zeitpunkt. Dabei wird der jüngste Tag am bisherigen Anschluss erneut abgefragt, damit verspätete Werte übernommen werden. Lücken nach Ausfällen werden innerhalb der Cloud-Aufbewahrung automatisch nachgeholt.
-
-Beim Erstabruf werden alle verfügbaren Auflösungen separat angefordert:
-
-| Auflösung | Dokumentierte Aufbewahrung |
+| Auflösung | Dokumentierte Cloud-Aufbewahrung |
 |---|---|
 | `5min` | 90 Tage |
 | `30min` | 365 Tage |
 | `4hour` | 730 Tage |
 | `1day` | 1460 Tage |
 
-Die Auflösungen bleiben getrennt; gröbere Werte ersetzen keine bereits archivierten feineren Werte. Der Hub fragt die verfügbaren historischen Messgruppen bei `fields: "all"` über den offiziellen lesenden Endpunkt `device/callbacks` ab. Er rät keine Kanäle oder Messorte. Kameramedien gehören nicht zum Messreihenarchiv.
+Der Hub verwendet nur freigegebene lesende Ecowitt-Endpunkte. `device/callbacks` liefert die verfügbaren historischen Gruppen; deren Originalantwort wird ebenfalls erhalten. Kameramedien gehören nicht zum Messreihenarchiv. Ein Cloud-Kanal belegt keinen Messort. Änderungen der Sensorposition benötigen bestätigte Zuordnungen mit Gültigkeitszeiträumen.
 
-Der stündliche Lauf sichert neue Rohantworten, geänderte Tabellen und den Abrufbericht als Commit im Datenrepository. Es entstehen keine stündlichen ZIP-Vollkopien oder Releases. Ein Lauf bearbeitet höchstens 500 Historienanfragen; größere Erstbestände und Teilfortschritt bei Abruffehlern werden aus dem gesicherten Arbeitsbestand fortgesetzt. Die Action meldet Abruffehler trotzdem. Schlüssel stehen ausschließlich in Actions Secrets.
+Ein Lauf bearbeitet höchstens 500 Historienanfragen und sichert auch Teilfortschritt. GitHub-Zeitpläne können sich verzögern; nicht mehr in der Cloud vorhandene Messwerte lassen sich nicht zurückholen. Ein erfolgreicher Abruf beweist keine lückenlosen oder fachlich validierten Messungen.
 
-Die separate manuelle Freigabe erstellt ZIP-Dateien je Station und Kalenderjahr, einen Prüfsummenindex und `abrufbericht.json`. Der Paketindex hält den genauen Archivcommit fest. Frühere Releases bleiben bestehen. Der Downloadclient verwendet weiterhin diese ausdrücklich freigegebenen Stände im Code-Repo. Teilstände benötigen eine ausdrückliche Freigabe.
+## Feldaufnahme
 
-Auch das Datenrepository wächst mit der Zeit; es vermeidet die stündlichen vollständigen Datenpakete. Die Größenbegrenzungen und die Umstellung sind in der [Betriebsanleitung](docs/github.md) beschrieben.
+Das [Webformular](web/index.html) und die [QField-Vorlage](templates/qfield/) beschreiben Hub und unabhängig verortete Sensoren. Die Modellreferenz ersetzt keine Prüfung des tatsächlichen Geräts. [QField-Anleitung](docs/qfield.md).
 
-GitHub-Zeitpläne können sich verzögern oder ausfallen. Bereits aus der Cloud gelöschte Werte lassen sich nicht nachträglich wiederherstellen. Der Bericht weist erkannte überschrittene Aufbewahrungsgrenzen aus; ein erfolgreicher Abruf beweist keine lückenlosen Sensormessungen.
+Geprüfte lokale Aufnahmen können mit `python -m ecowitt_hub.database feldaufnahme` in den privaten Vollbestand übernommen werden. Nur bestätigte Geräte-/Kanal- und Cloud-Zuordnungen verbinden Messwerte mit Sensorstandorten. Eine QFieldCloud-Verbindung ist nicht automatisch eingerichtet. [Übernahme und Datenbanksichten](docs/sqlite.md#feldaufnahmen-übernehmen).
 
-## Entwicklung und Quellen
+## Entwicklung
 
-```text
-python3 -m unittest discover -s tests -v
+```bash
+python -m pip install '.[verschluesselung]'
+python -m unittest discover -s tests -v
+node tests/pruefe_dashboard.mjs
 ```
 
-Die Tests verwenden ausschließlich synthetische API-Antworten. Die GitHub-Testmatrix ist für Windows und Linux vorbereitet. Die neue Archivspeicherung ist mit temporären lokalen Git-Repositories geprüft; ein produktiver Lauf dieser Umstellung auf GitHub ist noch nicht nachgewiesen.
+Die Zusatzabhängigkeit wird für die SQLCipher-Prüfungen benötigt; der öffentliche Downloadclient verwendet nur die Python-Standardbibliothek. Die Testdaten sind ausdrücklich synthetisch. Lokale Prüfungen ersetzen keinen produktiven GitHub-Actions-Lauf. [Prüfstand und Grenzen](docs/pruefstand.md).
 
-Die API-Anbindung ist ein neuer Adapter. Sie nutzt weder Kursdaten noch TLS-/RF-/PALM-Rechenlogik. Das Kursrepo `winterwald-palm` bleibt davon getrennt und kann später ausgewählte Datenpakete verwenden.
+Das Kursprojekt `winterwald-palm` verwendet den installierten Hub-Downloadclient und eine eigene Stationsauswahl. Es benötigt keine Ecowitt-Schlüssel. Der Client hält die gewählte Release-ID fest, bis ausdrücklich aktualisiert wird.
 
-Für freiwillige lokale Entwicklung unter Linux steht die Kommandozeile bereit: `python3 -m ecowitt_hub --help`. Ein lokaler Betreiberabruf würde Daten außerhalb des Code-Repos schreiben; für den GitHub-Betrieb ist er nicht erforderlich.
-
-Quellen: [Ecowitt API](https://doctest.ecowitt.net/), [Historische Daten](https://doctest.ecowitt.net/device-data-api/getting-device-history-data), [Geräteliste](https://doctest.ecowitt.net/device-data-api/getting-device-list), [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
-
-## Trennung zwischen Worker und Projekten
-
-- **Worker in diesem Repo:** ruft Ecowitt ab, archiviert alle konfigurierten Stationen oder gezielt eine Station und sichert den Arbeitsbestand im separaten Datenrepository. Eine eigene Action veröffentlicht bei Bedarf Datenstände.
-- **Downloadclient aus diesem Repo:** wird einmal als WHL installiert und lädt eine explizit gewählte Station aus einem Datenstand. Er greift nicht auf das Ecowitt-Konto zu.
-- **Kurs-/Analyseprojekte:** speichern nur ihre Stationsauswahl und rufen den Client auf. Für eine andere Station ändern sie die Auswahl; der Hub-Code wird nicht kopiert.
-
-Der manuelle Worker-Start auf GitHub unterstützt die Stations-ID, Auflösung und einen gezielten Nachabrufzeitraum. Der stündliche Lauf bearbeitet alle aktiven Stationen. [Worker bedienen](docs/github.md#worker-für-eine-einzelne-station-aufrufen) · [Client aus anderen Projekten aufrufen](docs/downloads.md#aus-einem-anderen-projekt-gezielt-laden).
+Quellen: [Ecowitt API](https://doctest.ecowitt.net/), [Historische Daten](https://doctest.ecowitt.net/device-data-api/getting-device-history-data), [SQLCipher](https://www.zetetic.net/sqlcipher/sqlcipher-api/), [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).

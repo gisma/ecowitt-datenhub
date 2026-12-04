@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "stations": [
+    {
+      "station_id": "e-forest-one",
+      "public_id": "e-forest-one",
+      "name": "E-Forest One",
+      "series": "outdoor_measurements"
+    },
+    {
+      "station_id": "ws3900a-michelbach",
+      "public_id": "ws3900a-michelbach",
+      "name": "WS3900A-Michelbach",
+      "series": "outdoor_measurements"
+    },
+    {
+      "station_id": "langendorf-25b",
+      "public_id": "langendorf-25b",
+      "name": "Langendorf 25B",
+      "series": "outdoor_measurements"
+    },
+    {
+      "station_id": "w1000-wifi23c6",
+      "public_id": "w1000-wifi23c6",
+      "name": "W1000-WIFI23C6",
+      "series": "outdoor_measurements"
+    }
+  ]
+}

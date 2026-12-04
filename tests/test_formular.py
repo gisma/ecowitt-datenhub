@@ -20,7 +20,7 @@ def synthetic_installation():
             row = dict.fromkeys((f['name'] for f in schema()['deployment_fields']), '')
             row.update(deployment_id=f'SYNTHETISCH-{group["id"]}-{channel}', hub_id=hub['hub_id'],
                        sensor_id=f'SYNTHETISCH-GERAET-{group["id"]}-{channel}', model='SYNTHETISCH', channel=str(channel),
-                       use_status='aktiv', longitude='8.001', latitude='50.001', site_id='SYNTHETISCH-MESSORT',
+                       assignment_status='offen', use_status='aktiv', longitude='8.001', latitude='50.001', site_id='SYNTHETISCH-MESSORT',
                        site_status='provisorisch', position_method='Synthetischer Prüfpunkt', observer='SYNTHETISCH',
                        start_utc='2026-01-01T00:00:00Z', notes='Keine reale Sensorbelegung.')
             value['deployments'][group['id']].append(row)

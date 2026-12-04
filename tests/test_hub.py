@@ -79,6 +79,10 @@ class ApiTests(unittest.TestCase):
 
 
 class DataTests(unittest.TestCase):
+    def setUp(self):
+        clock = patch('ecowitt_hub.database.now', return_value=START)
+        clock.start(); self.addCleanup(clock.stop)
+
     def test_zero_missing_and_half_open_end(self):
         rows = observations(answer().payload['data'], START, END, 'synthetic-hash')
         self.assertEqual(len(rows), 2)

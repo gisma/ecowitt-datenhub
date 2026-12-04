@@ -1,40 +1,35 @@
 # Messdaten herunterladen
 
-Du brauchst als Datennutzer keine Ecowitt-Schlüssel. Die Betreuung veröffentlicht Datenstände ausdrücklich bei Bedarf; stündliche Abrufe erzeugen keine neuen Releases. Der Client lädt weiterhin aus dem Code-Repo des Hubs und benötigt keinen Zugang zu dessen separatem Arbeitsbestand.
+Für öffentliche Daten brauchst du keine Ecowitt-Schlüssel und keine Datenbank-Passphrase.
 
-1. Öffne die **Releases** des Datenhub-Repos. Der konkrete Link wird nach dem Anlegen des GitHub-Repos im Kurs verlinkt.
-2. Wähle den mit der Betreuung vereinbarten Datenstand. Sein Name beginnt mit `data-` und enthält den Zeitpunkt der Bereitstellung.
-3. Lade die ZIP-Datei deiner Station und des benötigten Jahres herunter. Die Datei hat beispielsweise das Muster `siefen-wiese-2026.zip`.
-4. Entpacke sie in deinen Messdatenordner außerhalb des Kursrepos. Im Archiv steht der Stationsname bereits im Pfad `stations/<Stations-ID>/`.
-5. Unter `tables` liegen Tagestabellen; unter `raw` die Originalantworten. `manifest.json` nennt die Station und Prüfsummen aller enthaltenen Dateien.
-6. Notiere den verwendeten Release-Namen in deiner Auswertung. Ein späterer Datenstand wird zusätzlich abgelegt, wenn du ihn benötigst.
+1. Im Dashboard die Station wählen. Die Kacheln zeigen deren freigegebene Messgrößen.
+2. Eine Messgröße, Auflösung und gegebenenfalls den Zeitraum wählen. Die Zeiten stehen in UTC.
+3. **Auswahl als CSV** lädt genau diese Auswahl. **SQLite herunterladen** lädt den gesamten öffentlichen Auszug mit allen freigegebenen Stationen.
+4. Datei außerhalb des Kurs-/Code-Repos ablegen. Die Datenversion für die Auswertung festhalten.
 
-Für einen vollständigen Bestand über mehrere Jahre lädst du die entsprechenden Jahrespakete. Änderungen des Stationsorts, Messhöhen und Sensorkanäle entnimmst du der Felddokumentation. Die gemessenen Temperaturen müssen nicht von einer Website abgetippt werden.
+Die öffentliche Datenbank heißt `public.sqlite3` und liegt zusätzlich mit `public-index.json` in einem versionierten `data-…`-Release des Code-Repos. Ein übliches SQLite-Werkzeug kann sie ohne Passphrase öffnen. Der Index nennt Prüfsumme, Datenversion und letzten Abruf. Nicht freigegebene Inhalte sind in dieser Datei nicht enthalten. Die vollständige verschlüsselte Betreiber-Datenbank ist ein anderes Produkt.
 
-Bei einem privaten Hub-Repo mit den veröffentlichten Datenreleases benötigst du GitHub-Leserechte. Diese sind von den Ecowitt-Schlüsseln unabhängig.
+Das Dashboard zeigt einen gespeicherten Stand. Ausfälle oder noch ausstehende Anfragen führen standardmäßig zu keiner neuen Veröffentlichung. Eine manuell freigegebene unvollständige Fassung ist als Teilstand erkennbar.
 
 ## Aus einem anderen Projekt gezielt laden
 
-Einmal den Hub-Client aus dem Code-Release herunterladen und installieren. Die Datei heißt `ecowitt_datenhub-0.1.0-py3-none-any.whl`. Sie enthält Python-Code, keine Zugangsdaten und keine Messreihen.
+Der Client dieser Implementierung versteht öffentliche SQLite-Releases und bestehende ZIP-Vorlaufreleases. Eine neue WHL muss aus diesem Quellstand gebaut oder als Code-Release bereitgestellt werden; ein schon früher installierter Client erhält die Änderung nicht automatisch.
 
-Unter Linux in einer eigenen Python-Umgebung des jeweiligen Projekts installieren (Python ab 3.11 mit `venv` und `pip` erforderlich):
+In der Python-Umgebung des Projekts installieren, beispielsweise unter Windows:
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install --no-deps PFAD-ZUR-WHL-DATEI
+```powershell
+py -m pip install PFAD-ZUR-NEUEN-WHL-DATEI
+py -m ecowitt_hub laden --repository gisma/ecowitt-datenhub --station langendorf-25b --jahr 2026 --data-root C:\Projektdaten\ecowitt
 ```
 
-Danach kann jedes Projekt gezielt eine Station laden:
+Der WHL-Pfad und Datenordner sind Platzhalter. Unter Linux entsprechend `python` aus einer aktivierten eigenen Python-Umgebung verwenden. Für den öffentlichen Download ist die Zusatzabhängigkeit `verschluesselung` nicht nötig.
 
-```bash
-python3 -m ecowitt_hub laden --repository gisma/ecowitt-datenhub --station DEINE-STATIONS-ID --jahr 2026 --data-root "$HOME/Projektdaten/ecowitt"
-```
+Der Client lädt den öffentlichen SQLite-Auszug und prüft dessen Prüfsumme. Daraus erzeugt er Tagestabellen ausschließlich für die gewählten Stationen und Jahre. Die heruntergeladene öffentliche SQLite-Datei bleibt als Herkunft erhalten; sie kann auch weitere öffentlich freigegebene Stationen enthalten. Die Analyseauswahl ist davon getrennt.
 
-Stations-ID und Datenordner sind hier Platzhalter. In einem neuen Terminal zuerst erneut `source .venv/bin/activate` im Projektordner ausführen. Für andere Stationen ändert sich `--station`; es wird kein zweiter Worker installiert. `--jahr` kann mehrfach angegeben oder für alle verfügbaren Jahre der ausgewählten Station weggelassen werden. Dieser Client speichert ausdrücklich heruntergeladene Daten lokal; der Betreiberbetrieb des Hubs selbst läuft vollständig auf GitHub.
+`--jahr` kann mehrfach angegeben oder für alle verfügbaren Jahre weggelassen werden. Nach dem ersten Aufruf wird die konkrete Release-ID festgehalten. Dieselbe Auswahl verwendet diesen Stand weiter; erst `--aktualisieren` wählt einen neuen. Mit `--release data-…` lässt sich ein vereinbarter Stand direkt vorgeben. Frühere Snapshots bleiben bestehen.
 
-Beim ersten Aufruf wird der aktuelle veröffentlichte Datenstand ermittelt. Seine konkrete Release-ID wird gespeichert. Weitere Aufrufe derselben Auswahl verwenden diesen Stand. Erst `--aktualisieren` wählt ausdrücklich einen neuen Stand; die frühere Fassung bleibt in einem eigenen Snapshot-Ordner erhalten. Mit `--release data-…` kann direkt ein bestimmter Datenstand vorgegeben werden.
+Die neuen Tabellen enthalten `timestamp_utc`, das freigegebene API-Feld `field`, `value`, `unit_id`, `unit`, `cycle`, `qc` und `public_version`. `messgroessen.json` nennt die freigegebenen Messreihentitel. Die Herkunft `public_version` ist die Prüfsumme des öffentlichen SQLite-Auszugs; sie ist ausdrücklich kein Verweis auf eine private API-Rohantwort.
 
-Für öffentliche Hub-Repos ist kein GitHub-Schlüssel nötig. Ein privates Hub-Repo benötigt einen GitHub-Zugang mit Leserecht; der Client kann dafür die ausdrücklich gesetzte Umgebungsvariable `HUB_GITHUB_TOKEN` verwenden. Das ist kein Ecowitt-Schlüssel. Für den Anfängerzugang sind öffentliche freigegebene Datenpakete oder ein von der Betreuung heruntergeladenes Paket der einfachere Weg.
+Die vorhandenen ZIP-Vorlaufreleases bleiben lesbar. Ihre Tabellen tragen weiterhin `source_sha256` mit Bezug auf die dort mitgelieferten Originalantworten. Die Formate werden nicht durch erfundene Herkunftskennungen vereinheitlicht.
 
-Das Kursrepo `winterwald-palm` enthält nur den Aufruf und eine Stationsauswahl in `config/ecowitt-hub.json`. Der gesamte Download- und Prüfcode verbleibt im installierten Hub-Paket.
+Das Kursprojekt `winterwald-palm` ruft den Client auf und hält die Stationsauswahl in `config/ecowitt-hub.json` beziehungsweise im Aufrufskript fest. Für eine andere Station die Auswahl ändern, keinen weiteren Worker installieren. Sensorstandorte, Messhöhen und zeitliche Zuordnungen müssen für wissenschaftliche Analysen zusätzlich fachlich bestätigt sein.

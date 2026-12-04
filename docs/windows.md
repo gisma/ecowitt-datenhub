@@ -1,6 +1,8 @@
 # Unter Windows starten
 
-Diese optionale Anleitung betrifft einen lokalen Betreiberabruf unter Windows. Der reguläre Hub läuft als [GitHub Action unter Linux](github.md) und benötigt keine lokale Messdatenablage. Zum bloßen Herunterladen bereitgestellter ZIP-Dateien brauchst du weder Python noch Ecowitt-Schlüssel.
+Diese optionale Anleitung betrifft einen lokalen Betreiberabruf unter Windows. Der reguläre Hub läuft als [GitHub Action unter Linux](github.md) und benötigt keine lokale Messdatenablage. Für den Download im Dashboard brauchst du weder Python noch Ecowitt-Schlüssel. [Öffentliche SQLite- und CSV-Downloads](downloads.md).
+
+**Ab 15.12.2026, 00:00 Uhr Europe/Berlin** ist der bisherige lokale Klartextabruf über Menüpunkt 4 gesperrt. Der reguläre verschlüsselte Betrieb läuft auf GitHub. Die folgenden Betreiber-Schritte beschreiben den zulässigen Vorlauf vor dem Stichtag. Für private Wiederherstellung und SQLCipher-Werkzeuge gilt die [SQLite-Anleitung](sqlite.md).
 
 ## 1. Python bereitstellen
 

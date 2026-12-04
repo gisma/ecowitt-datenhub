@@ -6,6 +6,8 @@ Du legst selbst fest, welche Stationen der Hub führt. Eine Station kann einem E
 
 Die Stationsliste enthält nur `id`, `name`, `enabled` und `fields`. Schlüssel und Gerätekennungen werden separat konfiguriert. `config/stations.example.json` enthält nur deaktivierte Strukturbeispiele. Änderungen der Stationsliste sind unabhängig von Änderungen des Codes möglich.
 
+Ab dem 15.12.2026, 00:00 Uhr Europe/Berlin liegt der dauerhaft gesicherte Vollbestand ausschließlich verschlüsselt in SQLite. Die hier beschriebenen Stationspfade bleiben darin bytegetreu erhalten und werden für den nächsten Abruf in einen flüchtigen Arbeitsordner wiederhergestellt. [Sicherung und Wiederherstellung](sqlite.md).
+
 ## Rohantwort und Tabelle
 
 `raw` enthält exakt die Bytes der erfolgreichen JSON-Antwort. Daneben steht eine Datei mit der Endung `.request.json`: Abrufzeit, angefragter Zeitraum, Auflösung, Messgruppenauswahl und SHA-256-Prüfsumme. Sie enthält keine API-Schlüssel und keine Gerätekennung. Bei Historienanfragen wird `archive_complete` erst nach erfolgreicher Tabellenbildung auf `true` gesetzt. Nur diese Bestätigung wird für die inkrementelle Abrufplanung verwendet. Auch eine erfolgreiche leere Antwort kann bestätigt sein; daraus folgt keine Messwertvollständigkeit.
@@ -34,7 +36,7 @@ Der Abruf fordert metrische Einheiten an: °C, hPa, m/s und mm. Die tatsächlich
 
 Der laufende Arbeitsbestand liegt getrennt vom Programmcode in einem eigenen GitHub-Datenrepository. Rohantworten, Herkunft, Tabellen und Abrufberichte werden dort nach jedem Lauf gesichert. Die Wiederaufnahme verwendet diesen Archivstand und benötigt nach der einmaligen Übernahme alter Releases keine veröffentlichten Datenpakete.
 
-Eine manuell gestartete Freigabe erstellt Stations-/Jahrespakete aus einem unveränderten Archivcommit. `hub-index.json` nennt in `source_archive` dessen Repository und Commit. Die gesicherte Stationskonfiguration wird mitverwendet; spätere Änderungen im Code-Repo verändern diese Herkunft nicht rückwirkend. Die Freigabe ruft keine neuen Ecowitt-Daten ab. [Betrieb und Umstellung](github.md).
+Die neue Freigabe erstellt eine öffentliche SQLite-Datenbank aus erlaubten Messreihen und Metadaten. Sie ruft keine neuen Ecowitt-Daten ab. Die SQLite-Prüfsumme ist die öffentliche Datenversion. Der Downloadclient erzeugt daraus ausgewählte Stationstabellen mit zusätzlicher gelieferter Einheit `unit` und `public_version` als Herkunft. Private Originalantworten werden nicht mitveröffentlicht. Bisherige ZIP-Vorlaufpakete mit `hub-index.json` bleiben lesbar. [Betrieb und Umstellung](github.md).
 
 ## Änderungen und erneute Abrufe
 
@@ -50,4 +52,4 @@ Der Hub ist unabhängig davon, ob eine Station provisorisch oder endgültig aufg
 
 Im [QField- und Webformular](qfield.md) werden deshalb tatsächlicher Standort, Datum, Fotos, Gerätezuordnung und Messhöhe/-tiefe dokumentiert. Die Hub-Installation ist die Wurzel; die Sensorgruppentabs führen getrennte Messorte und zeitlich abgegrenzte Belegungen. Ein Geräte-/Standortwechsel erhält einen neuen Einsatz. Datierte Kontrollprotokolle werden zusätzlich aufbewahrt. Du planst das Messnetz; der Kandidat nimmt die Standorte auf, betreut sie und bringt Geräte gegebenenfalls nach deinem Plan aus.
 
-Der Hub stellt Cloud-Messreihen und die Feldformulare bereit. Der automatische Abgleich mit zeitabhängigen Sensoreinsätzen bleibt eine weitere Ausbaustufe. Das Formular dokumentiert bestätigte Zuordnungen, schreibt aber keine Abrufkonfiguration um. Ein Ecowitt-Kanalname allein ersetzt diese Zuordnung nicht.
+Der Hub stellt Cloud-Messreihen und die Feldformulare bereit. Der SQLite-Vollbestand kann geprüfte lokale Feldaufnahmen übernehmen und Messwerte über bestätigte Zuordnungen und Gültigkeitszeiträume mit Sensoreinsätzen verbinden. Das schreibt keine Abrufkonfiguration um. Die automatische QFieldCloud-Verbindung ist nicht eingerichtet. Ein Ecowitt-Kanalname allein ersetzt diese Zuordnung nicht.

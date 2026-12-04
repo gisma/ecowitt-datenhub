@@ -1,5 +1,34 @@
 # Prüfstand · 04.12.2026
 
+## Aktuelle SQLite-Implementierung
+
+Die neue Datenstrecke ist lokal implementiert: SQLCipher-Vollbestand, bytegetreue Wiederherstellung, bestätigte zeitabhängige Feldzuordnungen, öffentlicher SQLite-Auszug, Dashboard und neuer Downloadclient. Die Freigabe umfasst die vier benannten Stationen mit dokumentierten Außenmessreihen. Indoor, Batterie, AD-Rohwerte, Diagnose und unbekannte Zusatzfelder fehlen im öffentlichen Export. Präzise Feldmetadaten sind nicht automatisch freigegeben.
+
+Die Umschaltung ist ausschließlich auf **15.12.2026, 00:00 Uhr Europe/Berlin** festgelegt. Tests frieren die Zeit für das alte Format ausdrücklich vor diesem Stichtag ein und prüfen die genaue Grenze separat. Sie erzeugen keine realen Messdaten.
+
+Lokal bestehen **81 Python-Tests**, darunter echte SQLCipher-Prüfungen mit ausschließlich synthetischen Inhalten: richtige/falsche/fehlende Passphrase, Wiederherstellung aller Datei-Bytes, Herkunft, Null-/Fehlwerte, wiederholter Aufbau, Feldzuordnung, Ausschluss privater Inhalte aus den tatsächlichen Ausgabedateien, Teilstandsfreigabe, SQLite-Download und Versionsbindung. Temporäre lokale Bare-Repositories prüfen Archivwechsel, Wiederaufnahme ohne Releases, ausschließlich verschlüsselte neue Git-Dateien, Aufteilung und Prüfsummen, defekte Sicherungen sowie Erhalt bisheriger Originale.
+
+Zusätzlich bestehen die JavaScript-Prüfungen für Filter, Auflösungs-/Einheitentrennung, Lücken, Verdichtung und CSV-Herkunft sowie **je 11 Browserprüfungen** bei Desktop- und 430-Pixel-Fensterbreite. Alle Dashboarddaten sind ausdrücklich synthetisch. Die Browserprüfung kontrolliert Kacheln, Werte-/Datumswahl, Tabelle, CSV, SQLite-Download und horizontalen Überlauf. Die Workflows wurden als YAML gelesen und ihre Shell-Schritte mit `bash -n` geprüft.
+
+Im benachbarten Winterwald-Projekt wurden der Tabellenimport und die Anleitung an öffentliche SQLite-Auszüge angepasst. Dort bestehen 27 Python-Tests und die R-Integration mit synthetischen alten und neuen Tabellen, Einheiten, Zeitgrenzen und getrennten Herkunftsangaben.
+
+Reproduzierbar unter Linux mit SQLCipher und Node; die Browserprüfung benötigt außerdem ein vorhandenes Chrome/Chromium:
+
+```bash
+python -m pip install '.[verschluesselung]'
+python -m unittest discover -s tests -v
+node tests/pruefe_dashboard.mjs
+python tests/pruefe_dashboard_browser.py
+```
+
+Eine aktuelle GitHub-Abfrage ausschließlich der Secret-Namen wurde mit HTTP 401 abgewiesen. Die Pages-Abfrage lieferte HTTP 404; bei diesem Zugang lässt sich daraus keine sicher fehlende Pages-Einrichtung ableiten. Es wurden keine Secret-Werte gelesen oder Einstellungen geändert.
+
+**Noch kein produktiver Nachweis dieser Version:** GitHub-Actions-Lauf, neuer Archivsnapshot mit echten Daten, GitHub-Pages-Veröffentlichung, Passphrase-Wiederherstellung durch den Betreiber, tatsächliche Datenmenge/Laufzeit und SQLCipher-Bedienung unter Windows. Ein physischer QField-Test und die Einrichtung von QFieldCloud bleiben ebenfalls offen. Lokale Erfolge werden nicht als Live-Abnahme ausgegeben.
+
+## Frühere Sitzungsnachweise
+
+Die folgenden Einträge dokumentieren vorherige Entwicklungsstände; Aussagen über damalige ZIP-Veröffentlichung und fehlende Einrichtung beschreiben nicht die neue SQLite-Datenstrecke.
+
 Der Hub ist als eigenständiges Code-Repo vorbereitet. Die vier vom Betreiber benannten Stationen E-Forest One, WS3900A-Michelbach, Langendorf 25B und W1000-WIFI23C6 sind eingetragen. Gerätekennungen und räumliche Sensorzuordnungen wurden nicht geraten. Kontozugang oder Live-Messungen sind nicht nachgewiesen.
 
 Die lokale Testsuite prüft mit synthetischen API-Antworten: mehrseitige Gerätelisten, Abrufabstände, sichere Fehlermeldungen, ausschließlich lesende Endpunkte, unveränderte Originalantworten, Trennung mehrerer Stationen, fehlende Werte und echte Nullwerte, UTC-/Intervallgrenzen, geänderte Werte und unterschiedliche Auflösungen, Paketbildung und Wiederherstellung sowie beschädigte und unzulässige ZIP-Pfade. Ein durchgängiger Abruf-/Archivtest verwendet einen ersetzten lokalen API-Client und verbindet keine echten Konten.

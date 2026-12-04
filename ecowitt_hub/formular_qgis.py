@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 
-from .formular import FormularError, empty, load, schema, validate
+from .formular import FormularError, LEGACY_DEFAULTS, SCAN_FIELDS, empty, load, schema, validate
 
 _application = None
 
@@ -88,7 +88,11 @@ def create_project(destination):
                 rules.append(f'"{name}" >= {f.get("min", -1e15)}')
                 maximum = groups[table]['capacity'] if name == 'channel' else f.get('max')
                 if maximum is not None:
-                    rules.append(f'"{name}" <= {maximum}')
+                    if name == 'channel' and table == 'soil':
+                        hub_model = f'''upper(trim(attribute(get_feature('{layers['hubs'].id()}', 'hub_id', "hub_id"), 'model')))'''
+                        rules.append(f'"channel" <= CASE WHEN {hub_model} = \'GW1000\' THEN 8 ELSE {maximum} END')
+                    else:
+                        rules.append(f'"{name}" <= {maximum}')
             if name in ('longitude', 'latitude'):
                 axis = 'x' if name == 'longitude' else 'y'
                 layer.setDefaultValueDefinition(index, q.QgsDefaultValue(f'{axis}($geometry)', True))
@@ -99,6 +103,9 @@ def create_project(destination):
                 rules.append('"depth_m" IS NULL OR "height_m" IS NULL')
             if name == 'end_utc':
                 rules.append('to_datetime("end_utc") > to_datetime("start_utc")')
+            if name == 'assignment_status':
+                layer.setDefaultValueDefinition(index, q.QgsDefaultValue("'offen'"))
+                rules.append("\"assignment_status\" != 'bestaetigt' OR (coalesce(length(trim(\"radio_id\")),0) > 0 AND coalesce(length(trim(\"assignment_method\")),0) > 0 AND coalesce(length(trim(\"assignment_note\")),0) > 0)")
             if name == 'verification':
                 rules.append('"verification" != \'bestaetigt\' OR (length(trim("api_field")) > 0 AND length(trim("evidence")) > 0)')
             if rules:
@@ -153,8 +160,11 @@ def _records(dataset):
             raise FormularError('GeoPackage entspricht nicht der Formularvorlage.')
         layer.ResetReading()
         records = []
+        present = {layer.GetLayerDefn().GetFieldDefn(i).GetName() for i in range(layer.GetLayerDefn().GetFieldCount())}
+        if {f['name'] for f in fields} - present - SCAN_FIELDS:
+            raise FormularError('GeoPackage enthält nicht die benötigten Formularfelder.')
         for feature in layer:
-            row = {f['name']: feature.GetField(f['name']) for f in fields}
+            row = {f['name']: feature.GetField(f['name']) if f['name'] in present else LEGACY_DEFAULTS.get(f['name'], '') for f in fields}
             if spatial:
                 geometry = feature.GetGeometryRef()
                 if geometry is None or geometry.IsEmpty() or geometry.GetGeometryName() != 'POINT':
@@ -181,6 +191,10 @@ def exchange(destination, path, importing):
             stream.write('\n')
         return len(current['hubs']) + len(current['mappings']) + sum(map(len, current['deployments'].values()))
     incoming = load(path)
+    for table, fields, _, _ in tables():
+        layer = dataset.GetLayerByName(table)
+        if any(layer.GetLayerDefn().GetFieldIndex(f['name']) < 0 for f in fields):
+            raise FormularError('Das Zielprojekt hat noch keine Scan-Felder. Neue leere Vorlage vorbereiten und dort importieren; bisherige Aufnahmen bleiben erhalten.')
     merged = empty()
     # Append-only, vorhandene IDs und Zeitüberschneidungen werden abgewiesen.
     for key in ('hubs', 'mappings'):

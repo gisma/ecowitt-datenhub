@@ -20,6 +20,10 @@ RESOURCES = Path(__file__).resolve().parent
 REPO = RESOURCES.parent
 TIME_PATTERN = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$')
 NUMBER_PATTERN = re.compile(r'^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$')
+LEGACY_DEFAULTS = {'sensor_code': '', 'code_photo': '', 'assignment_status': 'offen',
+                   'assignment_method': '', 'assignment_note': ''}
+SCAN_FIELDS = set(LEGACY_DEFAULTS)
+ACCESS_CODE_PATTERN = re.compile(r'(^\s*WIFI:|application_key|api_key|(?:^|[?;&\s])(?:access_token|token|password|passwd|secret|authorization)\s*[:=])', re.IGNORECASE)
 
 
 def schema():
@@ -27,7 +31,12 @@ def schema():
 
 
 def empty():
-    return {'schema_version': 2, 'hubs': [], 'deployments': {g['id']: [] for g in schema()['groups']}, 'mappings': []}
+    return {'schema_version': 3, 'hubs': [], 'deployments': {g['id']: [] for g in schema()['groups']}, 'mappings': []}
+
+
+def group_capacity(group, hub):
+    model = hub.get('model', '').strip().upper()
+    return schema().get('model_limits', {}).get(model, {}).get(group['id'], group['capacity'])
 
 
 def timestamp(value):
@@ -46,7 +55,9 @@ def clean_row(row, fields):
         name, value = field['name'], row[field['name']]
         if isinstance(value, bool) or (value is not None and not isinstance(value, (str, int, float))):
             raise FormularError(f'{field["label"]}: ungültiger Datentyp.')
-        value = '' if value is None else str(value).strip()
+        value = '' if value is None else str(value)
+        if field['type'] != 'scan':
+            value = value.strip()
         if field.get('required') and not value:
             raise FormularError(f'{field["label"]} fehlt.')
         if value:
@@ -61,8 +72,12 @@ def clean_row(row, fields):
                     timestamp(value)
                 if field['type'] == 'select' and value not in field['options']:
                     raise ValueError()
+                if field['type'] == 'scan' and ACCESS_CODE_PATTERN.search(value):
+                    raise FormularError('Dieser Code enthält Zugangsdaten. Nur den Geräte-/Sensoraufkleber aufnehmen.')
                 if field['type'] == 'photo' and (value.startswith(('/', '\\')) or ':' in value or '..' in value.replace('\\', '/').split('/')):
                     raise ValueError()
+            except FormularError:
+                raise
             except (ValueError, OverflowError):
                 raise FormularError(f'{field["label"]} ist ungültig.') from None
         result[name] = value
@@ -71,8 +86,8 @@ def clean_row(row, fields):
 
 def validate(value):
     definition = schema()
-    if not isinstance(value, dict) or set(value) != {'schema_version', 'hubs', 'deployments', 'mappings'} or value.get('schema_version') != 2:
-        raise FormularError('Installationsdatei benötigt das Formularschema Version 2.')
+    if not isinstance(value, dict) or set(value) != {'schema_version', 'hubs', 'deployments', 'mappings'} or value.get('schema_version') not in (2, 3):
+        raise FormularError('Installationsdatei benötigt das Formularschema Version 2 oder 3.')
     if not isinstance(value['deployments'], dict) or set(value['deployments']) != {g['id'] for g in definition['groups']}:
         raise FormularError('Die Sensorgruppen entsprechen nicht der Vorlage.')
     if not all(isinstance(rows, list) for rows in [value['hubs'], value['mappings'], *value['deployments'].values()]):
@@ -93,17 +108,22 @@ def validate(value):
     hubs = {h['hub_id']: h for h in result['hubs']}
     deployments, occupied = {}, {}
     for group in definition['groups']:
-        group_rows = rows(value['deployments'][group['id']], definition['deployment_fields'], 'deployment_id')
+        incoming = value['deployments'][group['id']]
+        if value['schema_version'] == 2:
+            incoming = [{**LEGACY_DEFAULTS, **row} if isinstance(row, dict) else row for row in incoming]
+        group_rows = rows(incoming, definition['deployment_fields'], 'deployment_id')
         for row in group_rows:
             if row['hub_id'] not in hubs:
                 raise FormularError('Sensorbelegung verweist auf eine fehlende Hub-Installation.')
             if row['deployment_id'] in deployments:
                 raise FormularError('Einsatz-ID muss über alle Gruppen eindeutig sein.')
             channel = int(float(row['channel']))
-            if channel > group['capacity']:
+            if channel > group_capacity(group, hubs[row['hub_id']]):
                 raise FormularError(f'{group["label"]}: Kanal überschreitet die dokumentierte Gruppenkapazität.')
             if row['height_m'] and row['depth_m']:
                 raise FormularError('Höhe und Bodentiefe nicht gleichzeitig befüllen.')
+            if row['assignment_status'] == 'bestaetigt' and not all(row[name] for name in ('radio_id', 'assignment_method', 'assignment_note')):
+                raise FormularError('Bestätigte Geräte-/Kanalzuordnung benötigt Funk-ID, Prüfmethode und Beleg.')
             start = timestamp(row['start_utc'])
             end = timestamp(row['end_utc']) if row['end_utc'] else None
             if end and end <= start:

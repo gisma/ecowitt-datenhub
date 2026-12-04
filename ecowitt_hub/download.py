@@ -161,6 +161,10 @@ def load_project(repository, station_ids, years, root, *, release='latest', upda
     if not TAG.fullmatch(tag) or '..' in tag:
         raise HubError('Ungültiger Name des Datenstands.')
     assets = {asset['name']: asset for asset in metadata.get('assets', [])}
+    if 'public-index.json' in assets:
+        from .public_download import load_public
+        return load_public(source, metadata, assets, station_ids, years, root, selection,
+                           selection_id, lock_path, old if not update else None)
     if 'hub-index.json' not in assets:
         raise HubError('Datenrelease enthält keinen hub-index.json.')
     index = source.asset_json(assets['hub-index.json'])

@@ -4,10 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ecowitt-datenhub"
-version = "0.1.0"
+version = "0.2.0"
 description = "Stationsweise Archivierung von Wetterdaten aus der offiziellen Ecowitt-API"
 requires-python = ">=3.11"
 license = "MIT"
+
+[project.optional-dependencies]
+qfieldcloud = ["qfieldcloud-sdk==0.18.0"]
+verschluesselung = ["sqlcipher3-binary==0.6.0; sys_platform == 'linux'", "sqlcipher3==0.6.2; sys_platform != 'linux'"]
 
 [project.scripts]
 ecowitt-hub = "ecowitt_hub.__main__:main"
@@ -16,4 +20,4 @@ ecowitt-hub = "ecowitt_hub.__main__:main"
 include = ["ecowitt_hub*"]
 
 [tool.setuptools.package-data]
-ecowitt_hub = ["formular_schema.json", "formular.html"]
+ecowitt_hub = ["formular_schema.json", "formular.html", "dashboard/*.html", "dashboard/*.css", "dashboard/*.js"]

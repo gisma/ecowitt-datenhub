@@ -35,6 +35,9 @@ class FakeSource:
 
 class DownloadTests(unittest.TestCase):
     def setUp(self):
+        # Altformat ausdrücklich vor dem verbindlichen Verschlüsselungsstichtag prüfen.
+        clock = patch('ecowitt_hub.database.now', return_value=timestamp('2026-12-03T00:00:00Z'))
+        clock.start(); self.addCleanup(clock.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         start = timestamp('2026-12-01T00:00:00Z')

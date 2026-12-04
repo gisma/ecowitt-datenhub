@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -179,6 +180,9 @@ def check_files(root):
                            and all(re.fullmatch(r'[0-9]{2}', value) for value in parts[4:6])
                            and bool(re.fullmatch(r'[0-9]{8}T[0-9]{12}Z-[a-f0-9]{12}'
                                                  r'(?:\.callbacks)?(?:\.request)?\.json', parts[6])))
+        if len(parts) >= 3 and parts[0] == 'field' and ID.fullmatch(parts[1]):
+            allowed = (parts[2:] == ('installation.json',)
+                       or (len(parts) >= 4 and parts[2] == 'original'))
         if not allowed:
             raise HubError('Fremde Datei im Arbeitsbestand; ausschließlich Archivprodukte sichern.')
         if path.stat().st_size >= 100 * 1024**2:
@@ -186,8 +190,19 @@ def check_files(root):
                            'Arbeitsbestand extern sichern und Speicherplanung anpassen.')
 
 
-def save(checkout, config, *, source_repository, source_commit):
+def save(checkout, config, *, source_repository, source_commit, work_root=None):
+    from .database import passphrase, guard_plaintext, encryption_required
+    from . import vault_store
+    key = passphrase()
+    has_field_data = any((Path(work_root or archive_root(checkout)) / 'field').glob('*/installation.json'))
+    if encryption_required() or vault_store.exists(checkout) or has_field_data:
+        return vault_store.save(checkout, work_root or archive_root(checkout), config, key,
+                                source_repository=source_repository, source_commit=source_commit)
+    guard_plaintext()
     root = archive_root(checkout)
+    if work_root is not None:
+        check_files(Path(work_root))
+        shutil.copytree(work_root, root, dirs_exist_ok=True)
     state = read_state(root)
     check_files(root)
     # Unveränderte Originale und Herkunft bleiben erhalten. Keine Löschungen,
@@ -208,16 +223,21 @@ def save(checkout, config, *, source_repository, source_commit):
         write_json(root / STATE, {**state, 'stations_config': safe_config,
                                  'updated_utc': iso(now()), 'source_repository': source_repository,
                                  'source_commit': source_commit})
+        guard_plaintext()
         git(checkout, 'add', '--all', '--', 'data')
         git(checkout, '-c', 'user.name=Ecowitt-Datenhub', '-c', 'user.email=ecowitt-hub@users.noreply.github.com',
             'commit', '-m', 'Archivbestand ergänzen')
     branch = git(checkout, 'symbolic-ref', '--short', 'HEAD')
     # Keine erzwungenen Pushes und keine automatische Konfliktauflösung.
+    guard_plaintext()
     git(checkout, 'push', 'origin', f'HEAD:refs/heads/{branch}')
     return git(checkout, 'rev-parse', 'HEAD')
 
 
 def export(checkout, destination, repository, *, allow_partial=False):
+    from .vault_store import exists
+    if exists(checkout):
+        raise HubError('Der Vollbestand ist verschlüsselt. Öffentliche Auszüge über ecowitt_hub.publication erstellen.')
     root = archive_root(checkout)
     if git(checkout, 'status', '--porcelain', '--untracked-files=all'):
         raise HubError('Nur einen unveränderten, gesicherten Archivcommit als Datenstand freigeben.')
@@ -252,6 +272,7 @@ def main(argv=None):
     parser.add_argument('--config', type=Path, default=CODE_ROOT / 'config/stations.json')
     parser.add_argument('--paketordner', type=Path)
     parser.add_argument('--teilstand', action='store_true')
+    parser.add_argument('--arbeitsordner', type=Path, help='Flüchtiger Arbeitsbestand außerhalb des Datenrepositorys')
     args = parser.parse_args(argv)
     try:
         args.repository, args.branch = archive_target(args.repository, args.branch)
@@ -260,10 +281,20 @@ def main(argv=None):
             clone(args.repository, args.branch, args.checkout, code_repository=args.source_repository)
         elif args.command == 'initialisieren':
             source = GitHubSource(args.source_repository, token=os.environ.get('GH_TOKEN'))
-            bootstrap(args.checkout, source)
+            if args.arbeitsordner:
+                from .vault_store import prepare
+                from .database import passphrase
+                prepare(args.checkout, source, args.arbeitsordner, passphrase())
+            else:
+                from .database import guard_plaintext
+                from .vault_store import exists
+                if exists(args.checkout):
+                    raise HubError('Für verschlüsselte Archive --arbeitsordner verwenden.')
+                guard_plaintext()
+                bootstrap(args.checkout, source)
         elif args.command == 'sichern':
             revision = save(args.checkout, args.config, source_repository=args.source_repository,
-                            source_commit=args.source_commit)
+                            source_commit=args.source_commit, work_root=args.arbeitsordner)
             print(f'Arbeitsbestand dauerhaft gesichert: {revision}')
         else:
             if not args.paketordner:
@@ -273,7 +304,7 @@ def main(argv=None):
     except HubError as exc:
         print(f'Abbruch: {exc}', file=sys.stderr)
         return 2
-    except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile):
+    except Exception:
         print('Abbruch: Archivzugriff oder Archivformat ungültig. Kein Leerbestand als Ersatz angelegt.', file=sys.stderr)
         return 2
     return 0

@@ -1,44 +1,33 @@
 # Den Datenhub auf GitHub betreiben
 
-Der Hub verwendet zwei getrennte Repositories:
-
-- **Code-Repo `gisma/ecowitt-datenhub`:** Programm, Stationsliste, Actions und bewusst veröffentlichte Datenreleases für die Auswertung.
-- **Separates Datenrepository:** dauerhafter Arbeitsbestand mit unveränderten Rohantworten, Herkunft, Tabellen und allen Abrufberichten. Neue und geänderte Dateien werden als Git-Commit gesichert. Hier liegen keine ZIP-Vollkopien pro Lauf.
-
-Der Abruf läuft stündlich; ein Datenrelease entsteht ausschließlich durch die manuell gestartete Action **Datenstand veröffentlichen**. Dein Rechner braucht keine Messdatenablage. Die Sichtbarkeit des Datenrepositorys bestimmt, wer den laufenden Bestand lesen kann; die Sichtbarkeit des Code-Repos bestimmt den Zugriff auf veröffentlichte Datenpakete. Ein privates Datenrepository kann mit öffentlichen, bewusst freigegebenen Releases kombiniert werden.
+Der Abruf läuft in `gisma/ecowitt-datenhub`, der vollständige Datenbestand liegt im separaten Datenrepository `gisma/ecowitt-data`. Die neue Implementierung sichert ab dem **15.12.2026, 00:00 Uhr Europe/Berlin** ausschließlich verschlüsselte Vollbestände. Der öffentliche SQLite-Auszug versorgt Dashboard und Downloads. [Ablauf, Freigaben und Wiederherstellung](sqlite.md).
 
 ## 1. Dauerhaftes Datenrepository einrichten
 
-Bei einer Umstellung zunächst im Code-Repo die Variable `ECOWITT_HUB_ENABLED` auf `false` setzen und einen laufenden Abruf beenden lassen. Vorhandene Releases behalten. Danach die neue Workflow-Version auf den Standardbranch übernehmen und den Speicher einrichten:
+Das Datenrepository muss bereits existieren und beispielsweise mit einer README auf `main` initialisiert sein. Das Code-Repo ist als Datenablage nicht zulässig.
 
-1. Ein **separates GitHub-Repository** anlegen und mit einer README auf dem Branch `main` initialisieren. Der Name ist frei wählbar; das Code-Repo selbst ist nicht zulässig. Keine Workflows oder Zugangsdaten hineinkopieren.
-2. Einen **Fine-grained Personal Access Token** nur für dieses Datenrepository erstellen: Unter **Repository access → Only select repositories** das Datenrepository auswählen. Unter **Permissions → Add permissions** nach **Contents** suchen, hinzufügen und auf **Read and write** setzen. Ablaufdatum beachten. Der normale Workflow-Token des Code-Repos genügt nicht zum Schreiben in ein anderes Repository. [GitHub: eingeschränkter Workflow-Token](https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication), [Personal Access Token erstellen](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens).
-3. Im **Code-Repo** unter **Settings → Secrets and variables → Actions** anlegen:
+Im **Code-Repo** unter **Settings → Secrets and variables → Actions** einrichten:
 
-| Art | Name | Wert |
+| Art | Name | Inhalt |
 |---|---|---|
-| Repository variable | `ECOWITT_ARCHIVE_REPOSITORY` | Tatsächlicher Name des Datenrepositorys als `OWNER/NAME` |
-| Repository variable, optional | `ECOWITT_ARCHIVE_BRANCH` | Archivbranch; ohne Angabe gilt `main` |
-| Repository secret | `ECOWITT_ARCHIVE_TOKEN` | Der auf das Datenrepository beschränkte Token |
+| Secret | `ECOWITT_ARCHIVE_TOKEN` | Auf das Datenrepository beschränkter Token mit **Contents: Read and write** |
+| Variable, optional | `ECOWITT_ARCHIVE_REPOSITORY` | Abweichendes Archivziel als `OWNER/NAME` |
+| Variable, optional | `ECOWITT_ARCHIVE_BRANCH` | Abweichender Branch; Standard `main` |
+| Secret | `ECOWITT_DATABASE_PASSPHRASE` | Passphrase für den verschlüsselten Vollbestand |
 
-Das aktuelle Projektziel steht zusätzlich ohne Zugangsdaten in `config/archive.json`: `gisma/ecowitt-data`, Branch `main`. Eine verfügbare Actions-Variable überschreibt diesen Standard; explizite CLI-Argumente haben Vorrang. Ein leeres `HUB_ARCHIVE_REPOSITORY` im Laufprotokoll verwendet damit den sichtbaren Standard. Bei einem anderen Archiv die Konfiguration oder Repository-Variable ändern. Groß-/Kleinschreibung des GitHub-Konfigurationsvariablennamens ist bei der Referenzierung unerheblich. Bei älteren Workflow-Ständen ohne diesen Standard führt eine leere Übergabe zum Abbruch vor dem ersten Datenabruf. Die Änderung wirkt erst, wenn der neue Code-Stand auf GitHub ausgeführt wird.
+Das sichtbare Archivziel steht in `config/archive.json`. Eine nichtleere Actions-Variable überschreibt es; explizite CLI-Argumente haben Vorrang. Ein leer übergebener Repositoryname verwendet den sichtbaren Standard. Groß-/Kleinschreibung des Actions-Variablennamens ist bei der Referenzierung unerheblich.
 
-Token direkt bei GitHub einfügen, niemals in Chat, URLs, Workflow-Eingaben oder Befehlszeilen. Die Action verwendet ihn über einen Git-Credential-Helper; weder Zugangskonfiguration noch `.git` werden als Fehlerartefakt hochgeladen. Die Datenablage muss für diesen Worker beschreibbar sein. Andere Programme dürfen ihre Rohantworten nicht verändern oder Dateien daraus löschen; bei Schreibkonflikten bricht die Sicherung ab, statt den entfernten Bestand zu überschreiben.
+Token und Passphrase direkt bei GitHub eingeben. Keine Schlüssel in Chat, Workflow-Eingaben, URLs oder Befehlsargumente eintragen. Der normale Workflow-Token des Code-Repos genügt nicht zum Schreiben in ein anderes Repository. Die Passphrase getrennt vom Datenrepository verwahren.
+
+Bei Speicher- oder Schreibkonflikten bricht die Sicherung ab. Der Hub verwendet keinen erzwungenen Push und überschreibt keinen konkurrierenden entfernten Archivstand.
 
 ## 2. Ecowitt-Zugang einrichten
 
-Öffne [die Actions Secrets des Code-Repos](https://github.com/gisma/ecowitt-datenhub/settings/secrets/actions). Über **New repository secret** diese beiden Einträge anlegen:
+In den [Actions Secrets](https://github.com/gisma/ecowitt-datenhub/settings/secrets/actions) zusätzlich `ECOWITT_APPLICATION_KEY` und `ECOWITT_API_KEY` anlegen. Die Werte stammen aus dem Eigentümerkonto bei Ecowitt.
 
-| Name | Inhalt |
-|---|---|
-| `ECOWITT_APPLICATION_KEY` | Dein Ecowitt Application Key |
-| `ECOWITT_API_KEY` | Dein Ecowitt API Key |
+**Actions → Ecowitt-Zugang prüfen → Run workflow** fragt lesend die Geräteliste ab und zeigt nur die Geräteanzahl. Dieser Test prüft noch keinen Messdatenabruf und keine Archivberechtigung.
 
-Die Werte direkt bei GitHub einfügen. Bereits gespeicherte Secrets lassen sich ersetzen; sie müssen nicht lokal gespeichert werden.
-
-Falls die Schlüssel fehlen: Bei [Ecowitt.net](https://www.ecowitt.net/) mit dem Eigentümerkonto anmelden und unter **User Profile** beide Schlüssel erstellen. [Ecowitt-Anleitung](https://ecowitt-subgqs9hhsx.gorgias.help/en-US/how-do-i-find-my-app-and-api-keys-564812) · [GitHub: Repository Secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
-
-Unter **Actions → Ecowitt-Zugang prüfen → Run workflow** wird ausschließlich die Geräteliste abgefragt und deren Anzahl ausgegeben. Diese Action benötigt keine Gerätezuordnung und veröffentlicht keine Gerätekennungen oder Messdaten.
+Quellen: [Ecowitt-Schlüssel](https://ecowitt-subgqs9hhsx.gorgias.help/en-US/how-do-i-find-my-app-and-api-keys-564812), [GitHub Secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
 ## 3. Die vier Stationen zuordnen
 
@@ -51,90 +40,82 @@ Die vom Betreiber benannten Stationen stehen in `config/stations.json`:
 | `langendorf-25b` | Langendorf 25B |
 | `w1000-wifi23c6` | W1000-WIFI23C6 |
 
-Das weitere Repository Secret `ECOWITT_DEVICES_JSON` im Code-Repo anlegen. Diese Struktur verwenden und **alle vier Platzhalter** durch die Gerätekennungen aus dem Ecowitt-Konto ersetzen:
+Das Secret `ECOWITT_DEVICES_JSON` ordnet diese IDs den tatsächlichen Geräten im Ecowitt-Konto zu. Die folgende Struktur enthält **ausschließlich Platzhalter**:
 
 ```json
 {
   "e-forest-one": {"mac": "MAC_VON_E_FOREST_ONE"},
-  "ws3900a-michelbach": {"mac": "MAC_VON_WS3900A_MICHELBACH"},
-  "langendorf-25b": {"mac": "MAC_VON_LANGENDORF_25B"},
-  "w1000-wifi23c6": {"mac": "MAC_VON_W1000_WIFI23C6"}
+  "ws3900a-michelbach": {"mac": "MAC_VON_MICHELBACH"},
+  "langendorf-25b": {"mac": "MAC_VON_LANGENDORF"},
+  "w1000-wifi23c6": {"mac": "MAC_VON_W1000"}
 }
 ```
 
-Das sind ausdrücklich Platzhalter, keine ermittelten Kennungen. Mobilfunkgeräte können stattdessen eine `imei` verwenden; pro Station genau eine Kennung. Keine Kennungen im Code hinterlegen.
+Pro Station genau eine `mac` oder `imei`. Keine Gerätekennung in der Code-Konfiguration speichern. Das Foto eines Dashboards oder Sensoraufklebers ersetzt keine bestätigte Geräte-/Kanalzuordnung.
 
-Die Stationen verwenden zunächst `fields: "all"`. Der Hub ermittelt die tatsächlich verfügbaren historischen Messgruppen über den offiziellen lesenden Endpunkt `device/callbacks` und archiviert dessen Originalantwort. Bei Sensoren an verschiedenen räumlichen Standorten ausdrücklich ausgewählte, belegte Gruppen verwenden. Ein Cloud-Kanal allein ist kein Messort. Kameramedien gehören nicht zum Messreihenarchiv. Geräte- und Standortwechsel benötigen eine zeitbezogene Zuordnung.
+`fields: "all"` betrifft den **internen Abruf**. Die öffentliche Auswahl steht unabhängig davon in `config/freigabe.json`. Der interne Vollbestand darf beispielsweise Batteriedaten enthalten, obwohl diese öffentlich ausgeschlossen sind. Kameramedien gehören nicht zum Messreihenarchiv.
 
 ## 4. Erstabruf und Übernahme vorhandener Daten
 
-1. Unter [Actions](https://github.com/gisma/ecowitt-datenhub/actions) **Wetterdaten abrufen → Run workflow** auf dem Standardbranch wählen.
-2. Stations-ID, Zeitraum und Auflösung leer lassen: alle aktiven Stationen und verfügbaren historischen Auflösungen bearbeiten.
-3. Im **Datenrepository** unter `data/reports/` den neuesten Abrufbericht prüfen. Der zugehörige Commit sichert den Arbeitsbestand. Dieser Lauf erzeugt kein Release.
-4. Erst nach erfolgreicher Sicherung im Code-Repo `ECOWITT_HUB_ENABLED=true` setzen.
+1. Die neuen Workflow-Dateien auf den Standardbranch übernehmen.
+2. Unter **Settings → Pages → Build and deployment → Source** **GitHub Actions** wählen.
+3. **Wetterdaten abrufen → Run workflow** starten. Stations-ID, Zeitraum und Auflösung für alle aktiven Stationen leer lassen.
+4. Den erfolgreichen Sicherungsschritt und den neuen Commit im Datenrepository kontrollieren.
+5. Für den stündlichen Abruf `ECOWITT_HUB_ENABLED=true` setzen.
 
-Beim ersten Lauf prüft der Worker, ob im Code-Repo ein veröffentlichtes `data-…`-Release existiert. Falls ja, übernimmt er dessen gesamte Stations-/Jahrespakete mit Prüfung von Paket- und Dateiprüfsummen sowie den zugehörigen Abrufbericht. Frühere Releases bleiben bestehen. Der Import ist erst mit erfolgreichem Push in das Datenrepository dauerhaft gesichert. Die früheren Berichte bleiben zusätzlich in ihren bisherigen Releases; importiert wird der Bericht des übernommenen Stands.
+Beim ersten Lauf übernimmt der Worker ein vorhandenes altes Datenrelease samt Prüfsummen und Abrufbericht. Ein Zugriffs- oder Formatfehler wird nicht als leerer Bestand behandelt. Liegt schon ein gesicherter Arbeitsbestand vor, wird dieser verwendet. Nach der Umstellung hat der verschlüsselte Snapshot Vorrang; ein beschädigter oder nicht zu öffnender Snapshot führt nicht zum Rückgriff auf den veralteten Klartext-Vorlaufbestand.
 
-Ein Zugriffsfehler, ein unvollständiges Release oder eine falsche Prüfsumme bricht die Übernahme ab. Das wird nicht als leerer Erstbestand behandelt. Nur wenn tatsächlich kein Datenrelease existiert, beginnt ein neues Archiv. Nach der Initialisierung mit `data/archivstand.json` liest der reguläre Betrieb keine Releases mehr. Fehlerartefakte früherer Läufe werden nicht automatisch importiert.
-
-Eine lokale Installation ist dafür nicht erforderlich. Gerätezuordnung, Kanalbedeutung, Einheiten und Zeitbezug müssen nach tatsächlichem Abruf fachlich geprüft werden.
+Der Abrufbericht befindet sich im vollständigen Archiv. Ab dem Stichtag ist er ebenfalls verschlüsselt gespeichert und nach privater Wiederherstellung lesbar. Die öffentliche Ausgabe enthält einen reduzierten Abrufstatus und Aktualisierungszeitpunkt.
 
 ## 5. Stündlich ergänzen und dauerhaft sichern
 
-Der Zeitplan startet **stündlich zur Minute 17**. Jeder Lauf lädt den aktuellen Archivbranch aus dem Datenrepository, ergänzt fehlende Zeiträume und sichert neue Dateien und geänderte Tabellen in einem Commit. Unveränderte Dateien werden nicht erneut als vollständige ZIPs abgelegt. Ohne Änderungen entsteht kein neuer Commit.
+Der Zeitplan startet stündlich zur Minute 17. Alle Auflösungen bleiben getrennt: `5min`, `30min`, `4hour`, `1day`. Der bisherige Anschlusstag wird für verspätete Werte erneut geprüft; fehlende noch verfügbare Zeiträume werden nachgeholt. Ein Lauf bearbeitet höchstens 500 Historienanfragen.
 
-Die historischen Auflösungen bleiben getrennt: 90 Tage `5min`, 365 Tage `30min`, 730 Tage `4hour` und 1460 Tage `1day`. Der letzte Tag am bisherigen Anschluss wird zusätzlich abgefragt, um verspätet gelieferte Werte zu übernehmen. Noch verfügbare Lücken werden nach Ausfällen nachgeholt. Erfolgreich geschriebene Originalantworten, Herkunft und sämtliche Tabellen bestätigen die Bearbeitung einer Anfrage; eine leere Antwort bestätigt keine Messwertvollständigkeit. [Ecowitt: Historische Daten](https://doctest.ecowitt.net/device-data-api/getting-device-history-data).
+Teilfortschritt wird auch bei regulären Abruffehlern gesichert, die Action meldet den Fehler anschließend trotzdem. Ein abgebrochener oder fehlgeschlagener Sicherungsschritt bestätigt keinen dauerhaft gespeicherten Stand.
 
-Der Worker bearbeitet höchstens **500 Historienanfragen pro Lauf**. Auch Teilfortschritt bei Anfragelimit oder regulärem Abruffehler wird im Datenrepository gesichert. Der nächste Lauf setzt anhand der Herkunftsdateien fort. Ein Abruffehler lässt die Action anschließend trotzdem fehlschlagen. Deaktivierte Stationsarchive und alte Rohantworten bleiben erhalten.
-
-Maßgeblich ist nur der tatsächlich im Datenrepository gespeicherte Commit. Bei einem Speicherfehler bestätigt die Action die Sicherung nicht und versucht zusätzlich, `data/` sieben Tage als Fehlerartefakt zu sichern. Dieses Artefakt ist eine Notfallsicherung, kein dauerhafter Arbeitsspeicher, und wird nicht automatisch zurückgespielt. Harte Runner-Abbrüche oder Zeitüberschreitungen können diese Sicherung verhindern. Fehlende Intervalle werden beim nächsten Lauf erneut angefragt, soweit sie noch in der Cloud verfügbar sind.
-
-GitHub kann Zeitplanläufe verzögern oder auslassen. Bereits aus der Cloud gelöschte Werte kann der Hub nicht zurückholen. [GitHub: Zeitpläne](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
-
-### Aufbau des Datenrepositorys
+Vor dem Stichtag bleibt der akzeptierte Vorlaufbestand unter `data/` bestehen. Ab dem Stichtag entstehen neue Sicherungen unter:
 
 ```text
-README.md
-data/
-  .gitattributes               bewahrt Dateibytes auch bei Windows-Checkouts
-  archivstand.json              Stationskonfiguration, Codeherkunft, einmaliger Import
-  stations/
-    <Stations-ID>/
-      raw/<Jahr>/<Monat>/<Tag>/ unveränderte API-Antworten und Herkunft
-      tables/<UTC-Datum>.csv    daraus abgeleitete Tabellen
-  reports/<Abrufzeit>.json      Berichte aller neuen Läufe
+sealed/
+  .gitattributes
+  manifest.json
+  vollbestand-00000.bin
+  vollbestand-00001.bin        nur wenn weitere verschlüsselte Stücke nötig sind
 ```
 
-Auf dem Runner liegt ein temporärer Checkout außerhalb des Code-Repos. Dauerhaft gespeichert wird der Arbeitsbestand durch den Push in das Datenrepository. `archivstand.json` enthält ausschließlich Stationsangaben und Herkunft, keine Zugangskonfiguration.
+Die Stücke sind keine getrennten Datenbanken: Sie ergeben zusammen eine vollständige SQLCipher-Datenbank. Jeder Snapshot enthält weiterhin die stationseigenen Pfade `stations/<Stations-ID>/raw/…` und `tables/…`, Berichte, Herkunft und gegebenenfalls private Feldaufnahmen.
 
-Ein Git-Datenrepository wächst ebenfalls mit Rohantworten und Tabellenhistorie. Es vermeidet die bisherigen stündlichen ZIP-Vollkopien, ist aber kein unbegrenzter Objektspeicher. GitHub blockiert Dateien über 100 MiB; der Worker lehnt Dateien ab 100 MiB vor dem Commit ab. GitHub empfiehlt kleine Repositories, idealerweise unter 1 GB. Bei weiter wachsendem Bestand die Speicherplanung prüfen und gegebenenfalls auf einen Objektspeicher wechseln. [GitHub: Datei- und Repositorygrößen](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github).
+Nur ein erfolgreich erstellter und geprüfter verschlüsselter Vollbestand darf als zusätzliches Fehlerartefakt sieben Tage aufbewahrt werden. Unverschlüsselte Rohordner werden nicht mehr hochgeladen. Harte Runner-Abbrüche können die Zusatzsicherung verhindern.
 
-## 6. Einen Datenstand bewusst veröffentlichen
+Git-Historie wächst mit jedem Snapshot. Die Aufteilung hält Dateien unter 100 MiB, ersetzt aber keine Speicherplanung. Produktive Datenmenge und Laufzeit müssen noch geprüft werden. [GitHub-Dateigrößen](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github).
 
-Unter **Actions → Datenstand veröffentlichen → Run workflow** entsteht genau ein neues `data-…`-Release im Code-Repo:
+GitHub-Zeitpläne können sich verzögern oder ausfallen. Bereits aus der Cloud entfernte Messwerte lassen sich nicht nachholen. [Zeitpläne](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 
-1. Den bereits gesicherten Arbeitsbestand aus dem Datenrepository laden. Diese Action ruft Ecowitt nicht ab und verändert den Arbeitsbestand nicht.
-2. ZIP-Dateien je Station und Kalenderjahr, `hub-index.json`, `abrufbericht.json` und `HINWEISE.txt` erstellen.
-3. Alles zunächst als Entwurf hochladen und danach das Release veröffentlichen.
+## 6. Datenstand veröffentlichen
 
-Der Paketindex und die Release-Beschreibung nennen Datenrepository und exakten Archivcommit. Die Stationsangaben stammen aus dem gesicherten Archivstand. Ein aktueller Code-Stand ändert sie bei der Freigabe nicht rückwirkend.
+Die neue Version von **Datenstand veröffentlichen** ersetzt den bisherigen öffentlichen ZIP-Export. Sie läuft nach erfolgreichen Abrufen automatisch oder manuell über **Run workflow**:
 
-Fehler oder ausstehende Anfragen im letzten Abrufbericht blockieren die Freigabe standardmäßig. Soll dieser Stand bewusst bereitgestellt werden, bei **Run workflow** die Option **Teilstand … ausdrücklich freigeben** aktivieren. Der Release-Titel kennzeichnet ihn dann als Teilstand. Ein vollständiger Bearbeitungsstatus ist kein Nachweis lückenloser oder fachlich validierter Messungen.
+1. Den gesicherten Arbeitsbestand aus dem Datenrepository lesen; keine erneute Ecowitt-Abfrage.
+2. `config/freigabe.json` anwenden und eine neue öffentliche `public.sqlite3` erstellen.
+3. `public.sqlite3` und `public-index.json` als versioniertes `data-…`-Release bereitstellen.
+4. Das Dashboard mit den aus demselben Auszug abgeleiteten Browserdateien auf GitHub Pages veröffentlichen.
 
-Es gibt **keinen automatischen Veröffentlichungszeitplan**. Zwei manuelle Starts erzeugen zwei Releases, auch wenn sie denselben Archivcommit verwenden. Ein fehlgeschlagener Upload kann einen unveröffentlichten Entwurf hinterlassen. Alte veröffentlichte Stände werden nicht automatisch gelöscht. Der Downloadclient verwendet weiterhin die Datenreleases im Code-Repo; er braucht keinen Zugang zum laufenden Datenrepository.
+Vor dem Stichtag kann der Vorlaufbestand für den Export vorübergehend in eine verschlüsselte Arbeitsdatenbank eingelesen werden. Dafür wird bereits die Datenbank-Passphrase benötigt. Das ändert den Zeitpunkt der dauerhaften Archivumschaltung nicht.
 
-Abruf und Veröffentlichung teilen eine Workflow-Sperre. Sie laufen nicht gleichzeitig; GitHub kann wartende Läufe durch neuere Starts ersetzen.
+Ausstehende Anfragen oder Abruffehler im letzten Bericht blockieren die Freigabe. Falls dieser Stand ausdrücklich benötigt wird, manuell **Teilstand … ausdrücklich freigeben** aktivieren. Öffentlicher Index und Dashboard zeigen den Teilstatus. Ein vollständiger Abrufstatus ist kein Nachweis lückenloser oder validierter Messungen.
+
+Abruf und Veröffentlichung teilen eine Sperre. Zwei Veröffentlichungsstarts können zwei Releases erzeugen; alte Stände werden nicht automatisch gelöscht. Release-Erstellung und Pages-Veröffentlichung sind getrennte GitHub-Schritte: Scheitert Pages nach dem Release-Upload, ist das neue Release bereits verfügbar, während die Website noch den vorherigen Stand zeigt. Jede Fassung weist ihre eigene Datenversion aus; ein erneuter Veröffentlichungslauf stellt wieder einen gemeinsamen Stand her.
 
 ## Worker für eine einzelne Station aufrufen
 
-Bei **Wetterdaten abrufen → Run workflow** kann `station` eine tatsächliche ID aus der Stationsliste enthalten. Ohne Zeitraum wird deren Historie inkrementell ergänzt. `cycle` begrenzt auf eine Auflösung; leer bedeutet alle vier.
+Bei **Wetterdaten abrufen → Run workflow** kann `station` eine ID aus der Stationsliste enthalten. Ohne Zeitraum ergänzt der Worker inkrementell; `cycle` begrenzt auf eine Auflösung.
 
-Für einen gezielten Nachabruf `von` und `bis` gemeinsam mit UTC-Versatz angeben, beispielsweise im Format `2026-12-01T00:00:00Z`. `bis` ist exklusiv. Bei explizitem Zeitraum und leerer Auflösung gilt `5min`; für ältere Zeiträume eine passende Auflösung wählen. Unpassende Zeiträume werden abgelehnt und nicht stillschweigend vergröbert.
+Für einen gezielten Nachabruf `von` und `bis` gemeinsam mit UTC-Versatz angeben. `bis` ist exklusiv. Bei explizitem Zeitraum und leerer Auflösung gilt `5min`. Ein nicht zur Cloud-Aufbewahrung passender Zeitraum wird abgewiesen, nicht stillschweigend vergröbert.
 
-Der freiwillige lokale Betreiberaufruf unter Linux lautet `python3 -m ecowitt_hub abrufen --station DEINE-STATIONS-ID`. Er benötigt Betreiberzugang und schreibt lokal; für den GitHub-Betrieb ist er nicht erforderlich.
+Nach dem Stichtag ist ein lokaler Klartext-Betreiberabruf standardmäßig gesperrt. `--fluechtig` kennzeichnet ausschließlich eine temporäre Arbeitskopie für die anschließende verschlüsselte Sicherung. Der reguläre Betrieb benötigt diese lokalen Schritte nicht.
 
 ## Hub-Client für andere Projekte
 
-Der Downloadclient lädt ausgewählte Stations-/Jahrespakete aus den ausdrücklich veröffentlichten Datenreleases im Code-Repo. Er greift nicht auf Ecowitt zu und benötigt keine Ecowitt-Schlüssel. [Client verwenden](downloads.md).
+Der öffentliche Download benötigt weder Archivtoken noch Datenbank-Passphrase oder Ecowitt-Schlüssel. Der Client lädt festgehaltene Datenreleases und erzeugt die ausgewählten Stationstabellen. [Download-Anleitung](downloads.md).
 
-Ein Versions-Tag `v0.1.0` startet weiterhin separat **Hub-Client bereitstellen** und veröffentlicht eine WHL-Datei als Code-Release. Code-Releases werden beim Suchen eines Datenstands übersprungen.
+Ein Versions-Tag `v…` startet separat **Hub-Client bereitstellen**. Eine lokal geänderte Versionsnummer allein veröffentlicht noch keine neue WHL.
