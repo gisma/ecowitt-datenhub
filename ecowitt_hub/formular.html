@@ -11,12 +11,47 @@
 .station-picker{display:grid;grid-template-columns:minmax(0,24rem);margin-bottom:1rem}
 .custom-entry label,.custom-entry input{margin-top:.45rem}
 .operation-note{padding:.75rem;background:#e6f4ec;border-radius:5px}
+
+.dashboard-link{margin-right:.4rem;color:white;font-weight:650;text-underline-offset:.18em}
+.intake-flow{margin:0 0 1.25rem;padding:1rem 1.2rem;background:white;border:1px solid var(--line);border-radius:8px}
+.intake-flow h2{margin:0 0 .45rem;font-size:1.05rem}
+.intake-flow ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem;margin:0;padding:0 0 0 1.2rem;font-size:.925rem}
+.intake-flow li{padding-left:.2rem}.intake-flow li::marker{font-weight:650;color:#146656}
+.form-side{display:grid;gap:1rem;align-self:start;min-width:0}
+.device-catalog h3{margin:0 0 .25rem}
+.device-catalog .hint{margin:.25rem 0 .75rem}
+.device-cards{display:grid;gap:0;max-height:34rem;overflow:auto;overscroll-behavior:contain}
+.device-card{display:flex;align-items:flex-start;gap:.65rem;min-width:0;padding:.65rem .15rem;border-top:1px solid var(--line)}
+.device-photo{display:block;width:72px;flex:none;color:#456269;text-decoration:none}.device-photo img{display:block;width:72px;height:72px;object-fit:contain;background:#fff;border-radius:4px}.device-photo small{display:block;overflow-wrap:anywhere;font-size:.75rem}
+.device-info{min-width:0}.device-info strong{display:block;overflow-wrap:anywhere}
+.device-info a{display:block;width:fit-content;color:#155747;font-size:.875rem;overflow-wrap:anywhere}
+.device-choose{padding:.35rem .7rem;min-height:44px;margin-top:.4rem;font-size:.875rem}
+.hub-first{margin:0 0 .85rem;padding:.75rem;background:#fff2d6;border-radius:5px}
+.hub-first button{padding:.3rem .6rem;margin-top:.35rem}
+@media(min-width:1051px) and (max-width:1150px){
+ .grid{grid-template-columns:minmax(0,1.8fr) minmax(245px,1fr);gap:1rem}
+ .grid .card{padding:1rem}
+}
+@media(max-width:1050px){
+ .form-side{display:contents}
+ .device-catalog{order:-1}
+ .device-cards{max-height:16rem}
+ .intake-flow ol{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:490px){.intake-flow ol{grid-template-columns:1fr;gap:.45rem}}
 </style></head>
-<body><header><div><small>Ecowitt-Datenhub · Feldaufnahme</small><h1>Eine Installation. Viele Messorte.</h1><p>Hub, Sensorbelegungen und Messgrößen gemeinsam dokumentieren.</p></div><div class="toolbar"><button id="download">JSON herunterladen</button><label class="file">JSON öffnen<input id="import" type="file" accept=".json,application/json" aria-label="Installationsdatei öffnen" aria-describedby="import-help"></label><button type="button" class="help-toggle" aria-expanded="false" aria-controls="import-help" aria-label="Hilfe zum JSON-Import">Hilfe</button><p class="help field-help" id="import-help" hidden>Wähle die JSON-Datei einer vollständigen Feldaufnahme. Die Datei wird in diesem Fenster geöffnet.</p></div></header>
+<body><header><div><small>Ecowitt-Datenhub · Feldaufnahme</small><h1>Eine Installation. Viele Messorte.</h1><p>Hub, Sensorbelegungen und Messgrößen gemeinsam dokumentieren.</p></div><div class="toolbar"><a class="dashboard-link" id="dashboard-link" href="https://gisma.github.io/ecowitt-datenhub/dashboard/" target="_blank" rel="noopener">Zum Wetterdashboard</a><button id="download">JSON herunterladen</button><label class="file">JSON öffnen<input id="import" type="file" accept=".json,application/json" aria-label="Installationsdatei öffnen" aria-describedby="import-help"></label><button type="button" class="help-toggle" aria-expanded="false" aria-controls="import-help" aria-label="Hilfe zum JSON-Import">Hilfe</button><p class="help field-help" id="import-help" hidden>Wähle die JSON-Datei einer vollständigen Feldaufnahme. Die Datei wird in diesem Fenster geöffnet.</p></div></header>
 <noscript>Für das lokale Webformular JavaScript aktivieren.</noscript>
 <div class="layout"><nav aria-label="Formularbereiche"><h2>Installation und Kanäle</h2><div id="tabs" role="tablist" aria-orientation="vertical"></div></nav>
-<main><div class="station-picker"><div class="field-heading"><label for="station-picker">Station für die Feldaufnahme</label><button type="button" class="help-toggle" aria-expanded="false" aria-controls="station-picker-help" aria-label="Hilfe zur Stationsauswahl">Hilfe</button></div><select id="station-picker" aria-describedby="station-picker-help"></select><p class="help field-help" id="station-picker-help" hidden>Wähle die Station aus der Datenhub-Konfiguration oder „Weitere Installation“. Für jede Station lädst du eine eigene JSON-Datei herunter. Beim Wechsel bleiben die übernommenen Einträge dieses Fensters erhalten.</p></div><div class="notice">Einträge bleiben bis zum JSON-Download nur in diesem Fenster. Aufnahmedaten außerhalb des Code-Repos speichern. Fotos separat im Projektordner ablegen.</div><div id="message" role="status" aria-live="polite"></div>
-<section id="panel" role="tabpanel" tabindex="0"><div class="heading"><div><h2 id="title"></h2><p id="description" class="hint"></p></div></div><div class="grid"><section class="card"><p id="operation-note" class="operation-note" role="status" hidden></p><form id="entry-form"><div id="fields"></div><div class="actions"><button class="primary" id="save" type="submit">Eintrag übernehmen</button><button id="new" type="button">Neuer Eintrag</button><button id="rename" type="button" hidden>Umbenennen</button><button id="move" type="button" hidden>Versetzen</button><button id="replace" type="button" hidden>Austauschen</button><button id="remove" type="button" hidden>Entfernen</button></div></form></section><aside class="card"><h3 id="list-title">Erfasste Einträge</h3><p id="storage-state"></p><ul id="records"></ul><details><summary>Hinweise zur Aufnahme</summary><p>Die Installation ist die Wurzel. Jede Sensorbelegung verweist auf einen Hub, erhält aber eigene Koordinaten und einen eigenen Zeitraum.</p><p>Bei Kombisensoren dieselbe physische Sensor-ID in den betreffenden Gruppen verwenden. Die Kapazitäten zählen Datenkanäle je Gruppe, keine zusätzlichen Geräte.</p><p>Bei Versetzung den alten Einsatz beenden und einen neuen anlegen. Aufklebercode unverändert erfassen und den Aufkleber fotografieren. Die Zuordnung zu Funk-ID und Kanal am Empfänger prüfen und mit Beleg bestätigen. Ohne Nachweis bleibt sie offen.</p><p>Unter „Messgrößen und Cloud“ beliebig viele Messgrößen pro Einsatz erfassen. Cloud-Felder und Einheiten werden nicht geraten. Bestätigte Zuordnungen benötigen einen Nachweis.</p><p>Zeiten benötigen Sekunden und eine Zeitzone: JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz. Ein offenes Ende bedeutet laufender Einsatz.</p><p>JSON öffnen lädt einen vollständigen Stand. JSON herunterladen sichert den gesamten Stand. Ein Austausch mit QField erfolgt über die Projektwerkzeuge; die Mobilgeräteanleitung liegt unter docs/qfield.md im Repository.</p></details></aside></div></section>
+<main><section class="intake-flow" aria-labelledby="flow-title"><h2 id="flow-title">So erfasst du eine Station</h2><ol>
+<li><strong>Station wählen</strong> oder einen vorhandenen Stand mit „JSON öffnen“ laden.</li>
+<li><strong>Hub erfassen</strong> und „Eintrag übernehmen“ wählen.</li>
+<li><strong>Sensoren erfassen</strong> und jeden Einsatz übernehmen. Messgrößen bei Bedarf im gleichnamigen Tab zuordnen.</li>
+<li><strong>Station sichern</strong> mit „JSON herunterladen“. Zugehörige Fotos separat aufbewahren.</li>
+</ol></section><div class="station-picker"><div class="field-heading"><label for="station-picker">Station für die Feldaufnahme</label><button type="button" class="help-toggle" aria-expanded="false" aria-controls="station-picker-help" aria-label="Hilfe zur Stationsauswahl">Hilfe</button></div><select id="station-picker" aria-describedby="station-picker-help"></select><p class="help field-help" id="station-picker-help" hidden>Wähle die Station aus der Datenhub-Konfiguration oder „Weitere Installation“. Für jede Station lädst du eine eigene JSON-Datei herunter. Beim Wechsel bleiben die übernommenen Einträge dieses Fensters erhalten.</p></div><div class="notice">Einträge bleiben bis zum JSON-Download nur in diesem Fenster. Aufnahmedaten außerhalb des Code-Repos speichern. Fotos separat im Projektordner ablegen.</div><div id="message" role="status" aria-live="polite"></div>
+<section id="panel" role="tabpanel" tabindex="0"><div class="heading"><div><h2 id="title"></h2><p id="description" class="hint"></p></div></div><div id="hub-first" class="hub-first" hidden><div>Du kannst die Modellunterlagen schon öffnen. Für die Erfassung eines Sensors lege zuerst die Hub-Installation an.</div><button id="go-hub" type="button">Hub-Installation öffnen</button></div><div class="grid"><section class="card"><p id="operation-note" class="operation-note" role="status" hidden></p><form id="entry-form"><div id="fields"></div><div class="actions"><button class="primary" id="save" type="submit">Eintrag übernehmen</button><button id="new" type="button">Neuer Eintrag</button><button id="rename" type="button" hidden>Umbenennen</button><button id="move" type="button" hidden>Versetzen</button><button id="replace" type="button" hidden>Austauschen</button><button id="remove" type="button" hidden>Entfernen</button></div></form></section><aside class="form-side"><section class="card device-catalog" id="device-catalog" aria-labelledby="catalog-title" hidden>
+<h3 id="catalog-title">Modelle und Unterlagen</h3><p class="hint">Vergleiche die Geräte anhand von Herstellerfoto und Unterlagen. „Übernehmen“ trägt das Modell ins Formular ein.</p>
+<div id="device-cards" class="device-cards" role="region" aria-label="Modellliste" tabindex="0"></div></section><section class="card"><h3 id="list-title">Erfasste Einträge</h3><p id="storage-state"></p><ul id="records"></ul><details><summary>Hinweise zur Aufnahme</summary><p>Die Installation ist die Wurzel. Jede Sensorbelegung verweist auf einen Hub, erhält aber eigene Koordinaten und einen eigenen Zeitraum.</p><p>Bei Kombisensoren dieselbe physische Sensor-ID in den betreffenden Gruppen verwenden. Die Kapazitäten zählen Datenkanäle je Gruppe, keine zusätzlichen Geräte.</p><p>Bei Versetzung den alten Einsatz beenden und einen neuen anlegen. Aufklebercode unverändert erfassen und den Aufkleber fotografieren. Die Zuordnung zu Funk-ID und Kanal am Empfänger prüfen und mit Beleg bestätigen. Ohne Nachweis bleibt sie offen.</p><p>Unter „Messgrößen und Cloud“ beliebig viele Messgrößen pro Einsatz erfassen. Cloud-Felder und Einheiten werden nicht geraten. Bestätigte Zuordnungen benötigen einen Nachweis.</p><p>Zeiten benötigen Sekunden und eine Zeitzone: JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz. Ein offenes Ende bedeutet laufender Einsatz.</p><p>JSON öffnen lädt einen vollständigen Stand. JSON herunterladen sichert den gesamten Stand. Ein Austausch mit QField erfolgt über die Projektwerkzeuge; die Mobilgeräteanleitung liegt unter docs/qfield.md im Repository.</p></details></section></aside></div></section>
 <footer id="sources"></footer></main></div>
 <script id="form-schema" type="application/json">__FORMULAR_SCHEMA__</script>
 <script>
@@ -123,6 +158,75 @@ function fieldOptions(field,group){
 }
 function modelReference(value){
  return Object.hasOwn(schema.model_references,value)?schema.model_references[value]:null;
+}
+function renderModelCatalog(){
+ const catalog=document.getElementById('device-catalog'),cards=document.getElementById('device-cards');
+ const models=active==='hubs'?schema.hub_models:schema.groups.find(group=>group.id===active)?.model_choices;
+ catalog.hidden=!models?.length;
+ cards.replaceChildren();
+ if(!models)return;
+ document.getElementById('catalog-title').textContent=active==='hubs'?'Hub- und Konsolenmodelle':'Sensormodelle dieser Gruppe';
+ for(const model of models){
+  const source=modelReference(model);
+  const card=document.createElement('article');
+  card.className='device-card';
+  if(source?.image){
+   const photo=document.createElement('a'),image=document.createElement('img');
+   photo.className='device-photo';
+   photo.href=source.product;
+   photo.target='_blank';
+   photo.rel='noopener noreferrer';
+   photo.setAttribute('aria-label','Herstellerfoto und Produktseite für '+(source.image_model||model));
+   image.src=source.image;
+   image.alt='';
+   image.loading='lazy';
+   image.decoding='async';
+   image.referrerPolicy='no-referrer';
+   image.width=72;
+   image.height=72;
+   image.addEventListener('error',()=>photo.remove(),{once:true});
+   photo.append(image);
+   if(source.image_model){
+    const variant=document.createElement('small');
+    variant.textContent=source.image_model;
+    photo.append(variant);
+   }
+   card.append(photo);
+  }
+  const info=document.createElement('div'),name=document.createElement('strong');
+  info.className='device-info';
+  name.textContent=model;
+  info.append(name);
+  if(source){
+   const manual=document.createElement('a');
+   manual.href=source.url;
+   manual.target='_blank';
+   manual.rel='noopener noreferrer';
+   manual.textContent=source.title;
+   info.append(manual);
+   if(source.product&&source.product!==source.url){
+    const product=document.createElement('a');
+    product.href=source.product;
+    product.target='_blank';
+    product.rel='noopener noreferrer';
+    product.textContent='Produktseite und Fotos';
+    info.append(product);
+   }
+  }
+  const choose=document.createElement('button');
+  choose.type='button';
+  choose.className='device-choose';
+  choose.textContent='Übernehmen';
+  choose.setAttribute('aria-label',model+' als Modell übernehmen');
+  choose.addEventListener('click',()=>{
+   fieldControls.get('model').set(model);
+   draftDirty=true;
+   document.getElementById('model').focus();
+  });
+  info.append(choose);
+  card.append(info);
+  cards.append(card);
+ }
 }
 function renderField(field,group){
  const box=document.createElement('div'),heading=document.createElement('div');
@@ -385,7 +489,7 @@ function applyChange(next,row){
    notes:[row.notes,history].filter(Boolean).join('\n')};
  }
 }
-function selectTab(key){if(draftDirty&&!confirm('Offene Formulareingaben verwerfen?'))return;active=key;renderTabs();renderForm();renderList();const t=tabInfo.find(t=>t.id===key);document.getElementById('title').textContent=t.label;document.getElementById('description').textContent=t.capacity?'Bis '+capacity(t,data.hubs[0])+' Datenkanäle pro Hub · '+t.models+'. '+t.quantities+'.':key==='hubs'?schema.capacity_reference:'Eine oder mehrere Messgrößen je Sensorbelegung. Bestätigte Cloud-Felder benötigen einen Nachweis.';document.getElementById('panel').setAttribute('aria-labelledby','tab-'+key);message('');}
+function selectTab(key){if(draftDirty&&!confirm('Offene Formulareingaben verwerfen?'))return;active=key;renderTabs();renderForm();renderList();renderModelCatalog();document.getElementById('hub-first').hidden=active==='hubs'||data.hubs.length>0;const t=tabInfo.find(t=>t.id===key);document.getElementById('title').textContent=t.label;document.getElementById('description').textContent=t.capacity?'Bis '+capacity(t,data.hubs[0])+' Datenkanäle pro Hub · '+t.models+'. '+t.quantities+'.':key==='hubs'?schema.capacity_reference:'Eine oder mehrere Messgrößen je Sensorbelegung. Bestätigte Cloud-Felder benötigen einen Nachweis.';document.getElementById('panel').setAttribute('aria-labelledby','tab-'+key);message('');}
 form.addEventListener('input',()=>{draftDirty=true;});
 form.addEventListener('submit',event=>{
  event.preventDefault();
@@ -453,6 +557,8 @@ const footer=document.getElementById('sources');footer.append(document.createTex
 for(const id of ['station-picker-help','import-help']){
  document.querySelector('[aria-controls="'+id+'"]').addEventListener('click',event=>toggleHelp(event.currentTarget));
 }
+document.getElementById('go-hub').addEventListener('click',()=>selectTab('hubs'));
+
 renderStationPicker();
 selectTab('hubs');
 </script></body></html>

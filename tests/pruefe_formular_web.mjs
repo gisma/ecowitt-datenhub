@@ -38,6 +38,20 @@ const check=(condition,label)=>{if(!condition)throw Error(label);checks++;};
 try{
 const synthetic=${JSON.stringify(fixture).replaceAll('<','\\u003c')};
 check(document.querySelectorAll('[role=tab]').length===20,'20 Tabs');
+check(document.getElementById('dashboard-link').href.endsWith('/ecowitt-datenhub/dashboard/'),'Direkter Link zum Wetterdashboard');
+check(document.querySelectorAll('.intake-flow li').length===4,'Ablauf mit vier Schritten');
+check(form.elements.model.value===''&&document.querySelector('#device-cards a[href*="GW3000Manual.pdf"]'),'Hub-Handbuch vor Modellauswahl');
+check(schema.model_references.GW3000.image.includes('GW3000'),'Zugeordnetes Herstellerfoto');
+document.querySelector('#device-cards button[aria-label="GW3000 als Modell übernehmen"]').click();
+check(form.elements.model.value==='GW3000','Modell aus der Seitenleiste übernehmen');
+draftDirty=false;renderForm();
+selectTab('soil');
+check(!document.getElementById('hub-first').hidden,'Hinweis bei Sensorerfassung vor dem Hub');
+check(form.elements.model.value===''&&document.querySelector('#device-cards a[href*="WH52UserManual.pdf"]'),'Sensorhandbuch vor Modellauswahl');
+const soilModels=[...document.querySelectorAll('#device-cards .device-info strong')].map(entry=>entry.textContent);
+check(JSON.stringify(soilModels)===JSON.stringify(schema.groups.find(group=>group.id==='soil').model_choices),'Modellliste folgt dem Sensor-Tab');
+document.getElementById('go-hub').click();check(active==='hubs','Vom Hinweis zur Hub-Erfassung');
+
 const fill=row=>{for(const [name,value]of Object.entries(row))fieldControls.get(name).set(value);};
 const firstStation=schema.stations[0],picker=document.getElementById('station-picker');
 picker.value=firstStation.id;picker.dispatchEvent(new Event('change'));
@@ -98,5 +112,6 @@ result.textContent='OK: '+checks+' Browserprüfungen, ausschließlich synthetisc
 }catch(error){result.textContent='FEHLER: '+error.message;}
 })();
 </script>`;
-fs.writeFileSync('/tmp/ecowitt-web-browser-synthetisch.html',html.replace('</body>',browserScript+'</body>'));
+const offlineHtml=html.replace('</head>',`<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src data:"></head>`);
+fs.writeFileSync('/tmp/ecowitt-web-browser-synthetisch.html',offlineHtml.replace('</body>',browserScript+'</body>'));
 console.log('JavaScript: Kapazitäten, Versetzung, Zeitangaben, Nachweispflicht und generierte HTML-Datei geprüft. Synthetischer Browserprüffall unter /tmp/ecowitt-web-browser-synthetisch.html.');
