@@ -14,3 +14,6 @@ ecowitt-hub = "ecowitt_hub.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["ecowitt_hub*"]
+
+[tool.setuptools.package-data]
+ecowitt_hub = ["formular_schema.json", "formular.html"]

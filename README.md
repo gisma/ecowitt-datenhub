@@ -9,7 +9,7 @@ Der Hub läuft als **GitHub Action unter Linux**. Er übernimmt beim Erstabruf d
 1. In den [GitHub Actions Secrets](https://github.com/gisma/ecowitt-datenhub/settings/secrets/actions) `ECOWITT_APPLICATION_KEY` und `ECOWITT_API_KEY` anlegen. Die Schlüssel direkt bei GitHub einfügen.
 2. Unter **Actions → Ecowitt-Zugang prüfen → Run workflow** den Zugang testen. Dafür ist noch keine Gerätezuordnung erforderlich; ausgegeben wird nur die Geräteanzahl.
 3. Die vier benannten Stationen stehen in `config/stations.json`. Ihre tatsächlichen Geräte über das zusätzliche Secret `ECOWITT_DEVICES_JSON` zuordnen. [Format und Einrichtung](docs/github.md).
-4. Ein separates, mit README initialisiertes Datenrepository einrichten. Im Code-Repo die Variable `ECOWITT_ARCHIVE_REPOSITORY=OWNER/NAME` und das Secret `ECOWITT_ARCHIVE_TOKEN` mit Schreibrecht auf dieses Datenrepository hinterlegen. [Einrichtung und Umstellung](docs/github.md#1-dauerhaftes-datenrepository-einrichten).
+4. Ein separates, mit README initialisiertes Datenrepository einrichten. Das Projektziel ist in `config/archive.json` als `gisma/ecowitt-data` hinterlegt. Bei einem anderen Ziel die Datei oder die überschreibende Actions-Variable `ECOWITT_ARCHIVE_REPOSITORY=OWNER/NAME` ändern. Das Secret `ECOWITT_ARCHIVE_TOKEN` braucht Schreibrecht auf dieses Datenrepository. [Einrichtung und Umstellung](docs/github.md#1-dauerhaftes-datenrepository-einrichten).
 5. Unter **Actions → Wetterdaten abrufen → Run workflow** den Erstabruf starten. Ein bisheriges Datenrelease wird einmalig geprüft übernommen. Bericht und Sicherungscommit im Datenrepository kontrollieren.
 6. Die Repository-Variable `ECOWITT_HUB_ENABLED=true` setzen. Danach ergänzt der Workflow den Bestand stündlich zur Minute 17.
 7. Bei Bedarf **Actions → Datenstand veröffentlichen → Run workflow** starten. Nur diese Action erzeugt ein Datenrelease für die Auswertung.
@@ -34,6 +34,12 @@ data/                          dauerhaft im separaten Datenrepository
 Die dargestellten Stationsnamen und Daten sind nur Beispiele. Tatsächliche Stationen werden erst bei der Einrichtung zugeordnet.
 
 [Aufbau und Bedeutung der Daten](docs/daten.md) · [Datenpakete verwenden](docs/downloads.md) · [Prüfstand und offene Punkte](docs/pruefstand.md)
+
+## Feldaufnahme im Web und mit QField
+
+Das [Webformular](web/index.html) und die [leere QField-Vorlage](templates/qfield/) beschreiben eine Hub-Installation mit getrennten Sensorstandorten. Die 18 Sensorgruppentabs bilden die dokumentierte GW3000-Kapazitätsreferenz einschließlich Boden, Temperatur, Blattnässe, Luftqualität und IoT-Inventar ab. Modell und Firmware müssen am tatsächlichen Hub geprüft werden. Messgrößen und bestätigte Cloud-Zuordnungen werden je Sensorbelegung dokumentiert; ein Kombigerät kann dieselbe physische Sensor-ID in mehreren Gruppen führen.
+
+[Anleitung für QField, Webformular und Austausch](docs/qfield.md). Vorlagen vor der Aufnahme vollständig in einen Ordner außerhalb des Code-Repos kopieren. Sie enthalten keine Messwerte. Die zeitabhängige Feldzuordnung dokumentiert den Einsatz und verändert den automatischen Messdatenabruf noch nicht.
 
 ## Automatischer Abruf auf GitHub
 

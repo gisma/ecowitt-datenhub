@@ -1,0 +1,107 @@
+"""Ausschließlich synthetische Installationen, keine echten Geräte oder Messdaten."""
+import copy
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from ecowitt_hub.formular import FormularError, create, empty, schema, validate, web_html
+
+
+def synthetic_installation():
+    value = empty()
+    hub = dict.fromkeys((f['name'] for f in schema()['hub_fields']), '')
+    hub.update(hub_id='SYNTHETISCH-HUB', name='Synthetische Prüfinstallation', model='SYNTHETISCH', firmware='SYNTHETISCH',
+               capacity_checked='offen', longitude='8', latitude='50', location='Synthetische Prüflage ohne realen Messort',
+               installed_utc='2026-01-01T00:00:00Z', notes='Ausschließlich synthetische Prüfdaten.')
+    value['hubs'].append(hub)
+    for group in schema()['groups']:
+        for channel in range(1, group['capacity'] + 1):
+            row = dict.fromkeys((f['name'] for f in schema()['deployment_fields']), '')
+            row.update(deployment_id=f'SYNTHETISCH-{group["id"]}-{channel}', hub_id=hub['hub_id'],
+                       sensor_id=f'SYNTHETISCH-GERAET-{group["id"]}-{channel}', model='SYNTHETISCH', channel=str(channel),
+                       use_status='aktiv', longitude='8.001', latitude='50.001', site_id='SYNTHETISCH-MESSORT',
+                       site_status='provisorisch', position_method='Synthetischer Prüfpunkt', observer='SYNTHETISCH',
+                       start_utc='2026-01-01T00:00:00Z', notes='Keine reale Sensorbelegung.')
+            value['deployments'][group['id']].append(row)
+    mapping = dict.fromkeys((f['name'] for f in schema()['mapping_fields']), '')
+    mapping.update(mapping_id='SYNTHETISCH-MAPPING', deployment_id='SYNTHETISCH-soil-16', variable='synthetic_quantity',
+                   unit='synthetic_unit', verification='offen', time_support='unbekannt')
+    value['mappings'].append(mapping)
+    return value
+
+
+class FormularTests(unittest.TestCase):
+    def test_all_documented_groups_at_full_capacity_and_independent_positions(self):
+        value = validate(synthetic_installation())
+        self.assertEqual(len(value['deployments']), 18)
+        self.assertEqual(len(value['deployments']['soil']), 16)
+        self.assertEqual(len(value['deployments']['thermo_hygro']), 8)
+        self.assertNotEqual(value['hubs'][0]['longitude'], value['deployments']['soil'][0]['longitude'])
+        self.assertEqual(value['mappings'][0]['api_field'], '')
+
+    def test_combined_sensor_same_physical_id_across_groups_and_inactive_inventory(self):
+        value = synthetic_installation()
+        for group in ('outdoor', 'wind', 'piezo'):
+            value['deployments'][group][0]['sensor_id'] = 'SYNTHETISCH-KOMBISENSOR'
+        alternative = copy.deepcopy(value['deployments']['wind'][0])
+        alternative.update(deployment_id='SYNTHETISCH-ALTERNATIVE', use_status='empfangen')
+        value['deployments']['wind'].append(alternative)
+        self.assertEqual(len(validate(value)['deployments']['wind']), 2)
+
+    def test_channel_capacity_and_simultaneous_assignments_are_checked(self):
+        for change in ('capacity', 'overlap'):
+            value = synthetic_installation()
+            if change == 'capacity':
+                value['deployments']['soil'][-1]['channel'] = '17'
+            else:
+                value['deployments']['soil'][-1]['channel'] = '1'
+            with self.assertRaises(FormularError):
+                validate(value)
+
+    def test_relocation_preserves_old_position_and_half_open_time_boundary(self):
+        value = synthetic_installation()
+        previous = value['deployments']['soil'][0]
+        previous['end_utc'] = '2026-03-01T12:00:00Z'
+        moved = copy.deepcopy(previous)
+        moved.update(deployment_id='SYNTHETISCH-VERSETZT', start_utc='2026-03-01T13:00:00+01:00',
+                     end_utc='', longitude='8.002', site_id='SYNTHETISCH-NEUER-ORT')
+        value['deployments']['soil'].append(moved)
+        self.assertEqual(len(validate(value)['deployments']['soil']), 17)
+        moved['start_utc'] = '2026-03-01T12:59:59+01:00'
+        with self.assertRaises(FormularError):
+            validate(value)
+
+    def test_cloud_mapping_requires_evidence_and_unambiguous_active_source(self):
+        value = synthetic_installation()
+        mapping = value['mappings'][0]
+        mapping['verification'] = 'bestaetigt'
+        with self.assertRaises(FormularError):
+            validate(value)
+        mapping.update(api_field='synthetic.field', evidence='Synthetischer Nachweis')
+        validate(value)
+        duplicate = copy.deepcopy(mapping)
+        duplicate.update(mapping_id='SYNTHETISCH-DOPPELT', deployment_id='SYNTHETISCH-soil-15')
+        value['mappings'].append(duplicate)
+        with self.assertRaises(FormularError):
+            validate(value)
+
+    def test_invalid_calendar_position_extra_credentials_and_unknown_references(self):
+        for table, field, content in [('hubs', 'installed_utc', '2026-02-30T00:00:00Z'),
+                                      ('hubs', 'latitude', '91'), ('hubs', 'photo', '../fremd.jpg'),
+                                      ('hubs', 'application_key', 'SYNTHETISCH'),
+                                      ('mappings', 'deployment_id', 'FEHLT')]:
+            with self.subTest(field=field):
+                value = synthetic_installation()
+                value[table][0][field] = content
+                with self.assertRaises(FormularError):
+                    validate(value)
+
+    def test_empty_web_project_no_credentials_needed_and_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / 'neues-projekt'
+            create(path, web_only=True)
+            self.assertEqual((path / 'webformular.html').read_text(), web_html())
+            self.assertEqual(json.loads((path / 'installation-leer.json').read_text()), empty())
+            with self.assertRaises(FormularError):
+                create(path, web_only=True)

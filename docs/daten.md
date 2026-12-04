@@ -48,6 +48,6 @@ Laut Ecowitt sind `5min`-Daten 90 Tage, `30min`-Daten 365 Tage, `4hour`-Daten 73
 
 Der Hub ist unabhängig davon, ob eine Station provisorisch oder endgültig aufgestellt ist. Bei einer Versetzung darf die Cloud-Zeitreihe nicht unvermerkt dem neuen Ort zugeschrieben werden.
 
-Im späteren QField-Projekt werden deshalb tatsächlicher Standort, Datum, Fotos, Gerätezuordnung, Messhöhe/-tiefe und Kontrollbesuche dokumentiert. Ein Geräte-/Standortwechsel erhält einen zeitlich abgegrenzten Einsatz. Du planst das Messnetz; der Kandidat nimmt die Standorte auf, betreut sie und bringt Geräte gegebenenfalls nach deinem Plan aus.
+Im [QField- und Webformular](qfield.md) werden deshalb tatsächlicher Standort, Datum, Fotos, Gerätezuordnung und Messhöhe/-tiefe dokumentiert. Die Hub-Installation ist die Wurzel; die Sensorgruppentabs führen getrennte Messorte und zeitlich abgegrenzte Belegungen. Ein Geräte-/Standortwechsel erhält einen neuen Einsatz. Datierte Kontrollprotokolle werden zusätzlich aufbewahrt. Du planst das Messnetz; der Kandidat nimmt die Standorte auf, betreut sie und bringt Geräte gegebenenfalls nach deinem Plan aus.
 
-Der vorliegende Hub stellt zunächst Cloud-Messreihen bereit. Die QField-Formulare und der automatische Abgleich mit zeitabhängigen Stationseinsätzen gehören in die nächste Ausbaustufe des Kursprojekts. Ein Ecowitt-Kanalname allein ersetzt diese Zuordnung nicht.
+Der Hub stellt Cloud-Messreihen und die Feldformulare bereit. Der automatische Abgleich mit zeitabhängigen Sensoreinsätzen bleibt eine weitere Ausbaustufe. Das Formular dokumentiert bestätigte Zuordnungen, schreibt aber keine Abrufkonfiguration um. Ein Ecowitt-Kanalname allein ersetzt diese Zuordnung nicht.
