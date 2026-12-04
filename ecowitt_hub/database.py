@@ -1,8 +1,4 @@
-"""Vollbestand als SQLCipher-Datenbank, mit bytegetreuer Archivwiederherstellung.
-
-Passphrase nur aus lokaler Zugangskonfiguration oder ECOWITT_DATABASE_PASSPHRASE.
-Keine Schlüsselargumente, keine unverschlüsselte Ersatzdatenbank.
-"""
+"""Vollbestand als SQLite-Datenbank, mit bytegetreuer Archivwiederherstellung."""
 from __future__ import annotations
 
 import argparse
@@ -10,7 +6,7 @@ import csv
 import io
 import json
 import os
-import shutil
+import sqlite3
 import sys
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -18,7 +14,6 @@ from pathlib import Path, PurePosixPath
 from .api import HubError
 from .storage import COLUMNS, ID, digest, file_digest, iso, now, timestamp, validate_stations
 
-CUTOVER = timestamp('2026-12-14T23:00:00Z')
 CODE_ROOT = Path(__file__).resolve().parents[1]
 DATABASE = 'vollbestand.sqlite3'
 SCHEMA = """
@@ -76,67 +71,24 @@ def outside_repo(path):
     return path
 
 
-def encryption_required(at=None):
-    return os.environ.get('ECOWITT_REQUIRE_ENCRYPTION') == 'true' or (at or now()) >= CUTOVER
-
-
-def guard_plaintext(at=None):
-    if encryption_required(at):
-        raise HubError('Für dieses Archiv sind unverschlüsselte Vollbestand-Ausgaben gesperrt.')
-
-
-def passphrase(settings=None):
-    value = os.environ.get('ECOWITT_DATABASE_PASSPHRASE') or None
-    if value is None and settings is not None:
-        value = settings.get('database_passphrase')
-    if value is None:
-        # Dieselbe lokale Zugangskonfiguration wie beim bestehenden Abruf.
-        from .__main__ import settings_path, settings as read_settings
-        path = outside_repo(settings_path())
-        value = read_settings(path).get('database_passphrase')
-    if value is not None and (not isinstance(value, str) or not value.strip() or '\x00' in value):
-        raise HubError('Datenbank-Passphrase ist leer oder ungültig.')
-    return value
-
-
-def require_passphrase(value):
-    if not isinstance(value, str) or not value.strip() or '\x00' in value:
-        raise HubError('ECOWITT_DATABASE_PASSPHRASE bzw. lokale database_passphrase fehlt. Keine unverschlüsselte Ersatzsicherung.')
-
-
-def connect(path, key, *, readonly=False):
-    require_passphrase(key)
-    try:
-        from sqlcipher3 import dbapi2 as sqlcipher
-    except ImportError:
-        raise HubError('SQLCipher fehlt. Die optionale Abhängigkeit verschluesselung installieren.') from None
+def connect(path, *, readonly=False):
     db = None
     try:
         name = Path(path).resolve().as_uri() + '?mode=ro' if readonly else str(path)
-        db = sqlcipher.connect(name, uri=readonly)
-        # Schlüssel nie protokollieren; SQLCipher-interne Fehlerausgabe abschalten.
-        db.execute('PRAGMA cipher_log_level=NONE')
-        version = db.execute('PRAGMA cipher_version').fetchone()
-        if not version or str(version[0]).split('.')[0] != '4':
-            raise HubError('Treiber unterstützt keine nachgewiesene SQLCipher-Verschlüsselung.')
-        db.execute("PRAGMA key='" + key.replace("'", "''") + "'")
-        db.execute('PRAGMA cipher_compatibility=4')
+        db = sqlite3.connect(name, uri=readonly)
         db.execute('PRAGMA temp_store=MEMORY')
-        db.execute('PRAGMA cipher_memory_security=ON')
         db.execute('PRAGMA foreign_keys=ON')
         db.execute('SELECT count(*) FROM sqlite_master').fetchone()
         return db
     except Exception:
         if db is not None:
             db.close()
-        raise HubError('Verschlüsselte Datenbank kann nicht geöffnet werden. Passphrase, Treiber und Datei prüfen.') from None
+        raise HubError('Datenbank kann nicht geöffnet werden. Pfad und Datei prüfen.') from None
 
 
 def verify(db):
     if db.execute('PRAGMA user_version').fetchone() != (1,):
         raise HubError('Unbekannte Vollbestand-Version.')
-    if db.execute('PRAGMA cipher_integrity_check').fetchall():
-        raise HubError('Verschlüsselte Datenbank besteht die Integritätsprüfung nicht.')
     if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)] or db.execute('PRAGMA foreign_key_check').fetchall():
         raise HubError('Datenbankstruktur oder Herkunftsverweise sind beschädigt.')
 
@@ -189,9 +141,8 @@ def add_field_data(db, root):
                 row['time_support'], int(row['verification'] == 'bestaetigt'), encoded(row)))
 
 
-def build(root, destination, config, key, *, source=None):
-    """Neuen verschlüsselten Vollbestand atomar aus dem stationsweisen Archiv bauen."""
-    require_passphrase(key)
+def build(root, destination, config, *, source=None):
+    """Neuen Vollbestand atomar aus dem stationsweisen Archiv bauen."""
     root, destination = outside_repo(root), outside_repo(destination)
     if destination.is_relative_to(root) or root.is_relative_to(destination):
         raise HubError('Datenbankziel außerhalb des Arbeitsarchivs wählen.')
@@ -212,7 +163,7 @@ def build(root, destination, config, key, *, source=None):
         target = Path(td) / DATABASE
         fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         os.close(fd)
-        db = connect(target, key)
+        db = connect(target)
         try:
             db.executescript(SCHEMA)
             metadata = {'schema_version': 1, 'created_utc': iso(now()), 'stations_config': config,
@@ -261,27 +212,23 @@ def build(root, destination, config, key, *, source=None):
             raise HubError('Vollbestand konnte nicht vollständig aufgebaut werden. Archiv und Feldaufnahme prüfen.') from None
         finally:
             db.close()
-        # Erneutes Öffnen prüft auch den tatsächlich geschriebenen Schlüssel/Header.
-        check = connect(target, key, readonly=True)
+        check = connect(target, readonly=True)
         try:
             verify(check)
         finally:
             check.close()
-        with target.open('rb') as stream:
-            if stream.read(16) == b'SQLite format 3\x00':
-                raise HubError('Unerwartet unverschlüsselte Datenbank. Keine Sicherung veröffentlicht.')
         target.replace(destination)
-    return {'schema_version': 1, 'format': 'sqlcipher-4', 'sha256': file_digest(destination),
+    return {'schema_version': 1, 'format': 'sqlite3', 'sha256': file_digest(destination),
             'bytes': destination.stat().st_size, 'created_utc': metadata['created_utc']}
 
 
-def restore(database, destination, key):
+def restore(database, destination):
     """Vollständiges Archiv in einen neuen privaten Arbeitsordner wiederherstellen."""
     database, destination = outside_repo(database), outside_repo(destination)
     if destination.exists():
         raise HubError('Wiederherstellung benötigt einen neuen Arbeitsordner.')
     destination.parent.mkdir(parents=True, exist_ok=True)
-    db = connect(database, key, readonly=True)
+    db = connect(database, readonly=True)
     try:
         verify(db)
         with tempfile.TemporaryDirectory(prefix='.wiederherstellung-', dir=destination.parent) as td:
@@ -346,45 +293,30 @@ def import_field(installation, root):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['sichern', 'wiederherstellen', 'pruefen', 'feldaufnahme', 'zusammensetzen'])
+    parser.add_argument('command', choices=['sichern', 'wiederherstellen', 'pruefen', 'feldaufnahme'])
     parser.add_argument('--daten', type=Path)
     parser.add_argument('--datenbank', type=Path)
     parser.add_argument('--config', type=Path, default=CODE_ROOT / 'config/stations.json')
     parser.add_argument('--installation', type=Path)
-    parser.add_argument('--archivcheckout', type=Path)
     args = parser.parse_args(argv)
     try:
         if args.command == 'feldaufnahme':
             if not args.installation or not args.daten:
                 raise HubError('--installation und --daten fehlen.')
             import_field(args.installation, args.daten)
-        elif args.command == 'zusammensetzen':
-            if not args.archivcheckout or not args.datenbank:
-                raise HubError('--archivcheckout und --datenbank fehlen.')
-            from .vault_store import snapshot
-            target = outside_repo(args.datenbank)
-            if target.exists():
-                raise HubError('Neue Zieldatei für die zusammengesetzte Datenbank verwenden.')
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with snapshot(args.archivcheckout) as db:
-                # Die Datei bleibt verschlüsselt; hierfür wird keine Passphrase benötigt.
-                with target.open('xb') as stream, db.open('rb') as source:
-                    shutil.copyfileobj(source, stream)
         else:
             if not args.datenbank:
                 raise HubError('--datenbank fehlt.')
-            key = passphrase()
-            require_passphrase(key)
             if args.command == 'sichern':
                 if not args.daten:
                     raise HubError('--daten fehlt.')
-                build(args.daten, args.datenbank, json.loads(args.config.read_bytes()), key)
+                build(args.daten, args.datenbank, json.loads(args.config.read_bytes()))
             elif args.command == 'wiederherstellen':
                 if not args.daten:
                     raise HubError('--daten fehlt.')
-                restore(args.datenbank, args.daten, key)
+                restore(args.datenbank, args.daten)
             else:
-                db = connect(outside_repo(args.datenbank), key, readonly=True)
+                db = connect(outside_repo(args.datenbank), readonly=True)
                 try:
                     verify(db)
                 finally:

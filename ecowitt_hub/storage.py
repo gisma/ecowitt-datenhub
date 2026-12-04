@@ -209,8 +209,6 @@ def archive_groups(root, station, response):
 
 def package(root, config, destination, *, source_archive=None):
     """Vollständige Stationsarchive je Kalenderjahr; kein Zugang und kein Quellrepo."""
-    from .database import guard_plaintext
-    guard_plaintext()
     root, destination = Path(root), Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     index = {'schema_version': 1, 'created_utc': iso(now()), 'stations': [], 'packages': [],

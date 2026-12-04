@@ -11,7 +11,6 @@ license = "MIT"
 
 [project.optional-dependencies]
 qfieldcloud = ["qfieldcloud-sdk==0.18.0"]
-verschluesselung = ["sqlcipher3-binary==0.6.0; sys_platform == 'linux'", "sqlcipher3==0.6.2; sys_platform != 'linux'"]
 
 [project.scripts]
 ecowitt-hub = "ecowitt_hub.__main__:main"

@@ -144,9 +144,6 @@ def add_station(args, config):
 
 
 def collect(args, config):
-    from .database import encryption_required
-    if encryption_required() and not getattr(args, 'fluechtig', False):
-        raise HubError('Seit dem Stichtag den verschlüsselten Archivworkflow verwenden. --fluechtig ist nur für temporäre Arbeitskopien vorgesehen.')
     active = stations(args.config)
     if args.station:
         active = [s for s in active if s['id'] == args.station]
@@ -293,7 +290,7 @@ def main(argv=None):
     parser.add_argument('--bis')
     parser.add_argument('--cycle', choices=list(CYCLES), help='Nur diese Auflösung; bei explizitem Zeitraum standardmäßig 5min')
     parser.add_argument('--max-requests', type=int, help='Teilstand nach dieser Anzahl Historienanfragen sichern')
-    parser.add_argument('--fluechtig', action='store_true', help='Temporärer Arbeitsbestand für anschließende verschlüsselte Sicherung')
+    parser.add_argument('--fluechtig', action='store_true', help='Veralteter Kompatibilitätsschalter ohne Wirkung')
     parser.add_argument('--paketordner', type=Path)
     args = parser.parse_args(argv)
     try:

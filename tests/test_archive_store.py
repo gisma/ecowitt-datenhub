@@ -50,9 +50,6 @@ class ReleaseSource:
 
 class ArchiveStoreTests(unittest.TestCase):
     def setUp(self):
-        # Altformat ausdrücklich vor dem verbindlichen Verschlüsselungsstichtag prüfen.
-        clock = patch('ecowitt_hub.database.now', return_value=CURRENT)
-        clock.start(); self.addCleanup(clock.stop)
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.folder = Path(self.temporary.name)
@@ -326,6 +323,20 @@ class ArchiveStoreTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(HubError):
                 repository_name(value, code_repository='OWNER/CODE')
         self.assertEqual(repository_name(DATA_REPO, code_repository='synthetisch/code'), DATA_REPO)
+
+    def test_field_records_are_saved_directly_in_plaintext_archive(self):
+        from ecowitt_hub import database
+        from test_formular import synthetic_installation
+        self.initialise()
+        value = synthetic_installation()
+        value['hubs'][0]['hub_station_id'] = STATION['id']
+        original = self.folder / 'installation.json'
+        write_json(original, value)
+        database.import_field(original, self.root)
+        revision = self.save()
+        tracked = git(self.checkout, 'ls-tree', '-r', '--name-only', revision).splitlines()
+        self.assertIn(f'data/field/{STATION["id"]}/installation.json', tracked)
+        self.assertIn(f'data/field/{STATION["id"]}/original/installation.json', tracked)
 
 
 class ArchiveTargetTests(unittest.TestCase):

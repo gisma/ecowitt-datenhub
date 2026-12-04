@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from .api import HubError
-from .database import CODE_ROOT, connect, encoded, outside_repo, passphrase
+from .database import CODE_ROOT, connect, encoded, outside_repo
 from .storage import ID, iso, now
 from .measurement_catalog import measurement_label
 
@@ -101,13 +101,13 @@ def validate_policy(value):
     return value
 
 
-def publish(database, destination, policy, key=None, *, allow_partial=False, source_connection=None):
+def publish(database, destination, policy, *, allow_partial=False, source_connection=None):
     """Frische öffentliche Datei; keine Kopie/VACUUM einer privaten Datenbank."""
     policy = validate_policy(policy)
     destination = outside_repo(destination)
     if destination.exists():
         raise HubError('Öffentliche Ausgabe braucht einen neuen Zielordner.')
-    source = source_connection if source_connection is not None else connect(outside_repo(database), key, readonly=True)
+    source = source_connection if source_connection is not None else connect(outside_repo(database), readonly=True)
     try:
         if source.execute('PRAGMA user_version').fetchone() != (1,):
             raise HubError('Unbekanntes Format des Messbestands.')
@@ -231,24 +231,16 @@ def main(argv=None):
         policy = read_policy(args.freigabe)
         if args.archivcheckout:
             from .archive_store import archive_root, git
-            from .database import require_passphrase
-            from .vault_store import exists, snapshot
+            from .public_archive import archive_source
             if git(args.archivcheckout, 'status', '--porcelain', '--untracked-files=all'):
                 raise HubError('Nur einen unveränderten gesicherten Archivcommit freigeben.')
             if git(args.archivcheckout, 'rev-parse', 'HEAD') != git(args.archivcheckout, 'rev-parse', '@{upstream}'):
                 raise HubError('Der Archivcommit ist nicht entfernt gesichert.')
-            if exists(args.archivcheckout):
-                key = passphrase()
-                require_passphrase(key)
-                with snapshot(args.archivcheckout) as db:
-                    index = publish(db, args.ziel, policy, key, allow_partial=args.teilstand)
-            else:
-                from .public_archive import archive_source
-                root = archive_root(args.archivcheckout)
-                with archive_source(root, policy) as source:
-                    index = publish(None, args.ziel, policy, allow_partial=args.teilstand, source_connection=source)
+            root = archive_root(args.archivcheckout)
+            with archive_source(root, policy) as source:
+                index = publish(None, args.ziel, policy, allow_partial=args.teilstand, source_connection=source)
         else:
-            index = publish(args.datenbank, args.ziel, policy, passphrase(), allow_partial=args.teilstand)
+            index = publish(args.datenbank, args.ziel, policy, allow_partial=args.teilstand)
         print(f'Öffentlicher Auszug erstellt: {len(index["stations"])} freigegebene Stationen; Stand {index["created_utc"]}.')
     except HubError as exc:
         print(f'Abbruch: {exc}', file=sys.stderr)

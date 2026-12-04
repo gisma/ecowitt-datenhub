@@ -59,7 +59,7 @@ def export_template(revision, destination):
         config = stage / 'config'
         config.mkdir()
         neutral_configs = {
-            'archive.json': {'repository': '', 'branch': 'main', 'encrypt_from_start': True},
+            'archive.json': {'repository': '', 'branch': 'main'},
             'stations.json': {'schema_version': 1, 'stations': []},
             'freigabe.json': {'schema_version': 1, 'stations': []},
             'publication.json': {'automatic': False},

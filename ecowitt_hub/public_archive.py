@@ -8,7 +8,7 @@ import sqlite3
 import tempfile
 
 from .api import HubError
-from .database import SCHEMA, add_field_data, encoded, guard_plaintext, outside_repo, response_units
+from .database import SCHEMA, add_field_data, encoded, outside_repo, response_units
 from .measurement_catalog import measurement_label
 from .storage import COLUMNS, iso, timestamp
 
@@ -16,7 +16,6 @@ from .storage import COLUMNS, iso, timestamp
 @contextmanager
 def archive_source(root, policy):
     """Nur abgeleitete Messreihen zwischenspeichern; keine API-Originale kopieren."""
-    guard_plaintext()
     root = outside_repo(root)
     from .archive_store import read_state
     state = read_state(root)
