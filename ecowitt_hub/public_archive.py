@@ -10,6 +10,7 @@ import tempfile
 from .api import HubError
 from .database import SCHEMA, add_field_data, encoded, outside_repo, response_units
 from .measurement_catalog import measurement_label
+from .publication import is_field_excluded
 from .storage import COLUMNS, iso, timestamp
 
 
@@ -45,6 +46,7 @@ def archive_source(root, policy):
                 folder = root / 'stations' / internal
                 explicit = station['series'] if isinstance(station['series'], list) else None
                 selected = {s['field']: set(s['cycles']) for s in explicit} if explicit is not None else None
+                excluded = station.get('exclude_fields', [])
                 originals = {}
                 # Die archivierten Namen enthalten bereits den Herkunftsverweis.
                 # Für Einheiten nur referenzierte Antworten lesen, keine Datei hashen.
@@ -72,7 +74,9 @@ def archive_source(root, policy):
                                 raise HubError('Unbekanntes Format einer Stations-Messtabelle.')
                             for row in reader:
                                 field = row['field']
-                                allowed = (field in selected and row['cycle'] in selected[field]) if selected is not None else bool(measurement_label(field))
+                                allowed = ((field in selected and row['cycle'] in selected[field])
+                                           if selected is not None
+                                           else (bool(measurement_label(field)) and not is_field_excluded(field, excluded)))
                                 if not allowed:
                                     continue
                                 unit = units(row['source_sha256']).get(field, '')

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sqlite3
 import sys
@@ -17,6 +18,7 @@ from .measurement_catalog import measurement_label
 METADATA = {'model', 'height_m', 'depth_m', 'start_utc', 'end_utc', 'longitude', 'latitude'}
 CYCLES = {'5min', '30min', '4hour', '1day'}
 MAX_SITE_BYTES = 950 * 1024**2
+EXCLUDE_PATTERN = re.compile(r'^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*(?:\.\*|\.[A-Za-z0-9_]+)$')
 PUBLIC_SCHEMA = """
 PRAGMA user_version=1;
 CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
@@ -43,6 +45,16 @@ CREATE TABLE periods(station_id TEXT NOT NULL,series_id TEXT NOT NULL,
 """
 
 
+def is_field_excluded(field, exclude_fields):
+    for pattern in exclude_fields or ():
+        if pattern.endswith('.*'):
+            if field.startswith(pattern[:-1]):
+                return True
+        elif field == pattern:
+            return True
+    return False
+
+
 def read_policy(path):
     try:
         return validate_policy(json.loads(Path(path).read_bytes()))
@@ -63,13 +75,20 @@ def validate_policy(value):
         fail()
     seen, public_ids = set(), set()
     for station in value['stations']:
-        if not isinstance(station, dict) or set(station) != {'station_id', 'public_id', 'name', 'series'}:
+        if not isinstance(station, dict) or not {'station_id', 'public_id', 'name', 'series'} <= set(station) or set(station) - {'station_id', 'public_id', 'name', 'series', 'exclude_fields'}:
             fail()
         if not slug(station['station_id']) or not slug(station['public_id']) or not text(station['name']):
             fail()
         if (station['station_id'] in seen or station['public_id'] in public_ids
                 or not (isinstance(station['series'], list) or station['series'] == 'outdoor_measurements')):
             fail()
+        if 'exclude_fields' in station:
+            if station['series'] != 'outdoor_measurements':
+                fail()
+            excluded = station['exclude_fields']
+            if (not isinstance(excluded, list) or not all(isinstance(p, str) and EXCLUDE_PATTERN.fullmatch(p) for p in excluded)
+                    or len(excluded) != len(set(excluded))):
+                fail()
         seen.add(station['station_id'])
         public_ids.add(station['public_id'])
         if station['series'] == 'outdoor_measurements':
@@ -143,10 +162,11 @@ def publish(database, destination, policy, *, allow_partial=False, source_connec
                     selected_series = station['series']
                     if selected_series == 'outdoor_measurements':
                         # Explizite Stationsfreigabe für Messwerte, ohne Feldmetadaten.
+                        excluded = station.get('exclude_fields', [])
                         selected_series = []
                         for (field,) in source.execute('SELECT DISTINCT field FROM observations WHERE station_id=? ORDER BY field', (internal,)):
                             label = measurement_label(field)
-                            if label is None:
+                            if label is None or is_field_excluded(field, excluded):
                                 continue
                             available = {c for (c,) in source.execute('SELECT DISTINCT cycle FROM observations WHERE station_id=? AND field=?', (internal, field))}
                             cycles = [c for c in ('5min', '30min', '4hour', '1day') if c in available]

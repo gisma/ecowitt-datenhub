@@ -50,6 +50,21 @@ class BoundaryTests(unittest.TestCase):
         with self.assertRaises(HubError):publication.validate_policy(policy(['longitude','start_utc','end_utc']))
         with self.assertRaises(HubError):publication.validate_policy(policy(['model']))
         publication.validate_policy({'schema_version':1,'stations':[]})
+        # exclude_fields only allowed with outdoor_measurements and valid patterns
+        valid_opt_out = {'schema_version': 1, 'stations': [{
+            **policy()['stations'][0], 'series': 'outdoor_measurements',
+            'exclude_fields': ['temp_and_humidity_ch1.temperature', 'soil_ch3.*'],
+        }]}
+        publication.validate_policy(valid_opt_out)
+        for bad in (['*'], ['soil_ch3'], ['soil_ch3.*.extra'], [''], ['a.b', 'a.b'], 'soil_ch3.*'):
+            with self.subTest(bad=bad), self.assertRaises(HubError):
+                publication.validate_policy({'schema_version': 1, 'stations': [{
+                    **policy()['stations'][0], 'series': 'outdoor_measurements', 'exclude_fields': bad,
+                }]})
+        with self.assertRaises(HubError):
+            publication.validate_policy({'schema_version': 1, 'stations': [{
+                **policy()['stations'][0], 'exclude_fields': ['outdoor.humidity'],
+            }]})
 
 
 class DatabaseTests(unittest.TestCase):
@@ -195,6 +210,46 @@ class DatabaseTests(unittest.TestCase):
                 raw=path.read_bytes()
                 for private in (b'PRIVATE-INDOOR',b'PRIVATE-CO2',b'PRIVATE-BATTERY',b'PRIVATE-AD',b'PRIVATE-UNKNOWN'):
                     self.assertNotIn(private,raw)
+
+    def test_exclude_fields_blocks_exact_and_wildcard_channels_while_keeping_rest(self):
+        start=timestamp('2026-12-03T00:00:00Z');end=timestamp('2026-12-04T00:00:00Z')
+        groups={
+            'temp_and_humidity_ch1':{
+                'temperature':{'unit':'SYNTHETISCH-°C','list':{'1796299200':'BLOCKED-EXACT-TEMP'}},
+                'humidity':{'unit':'SYNTHETISCH-%','list':{'1796299200':'61'}},
+            },
+            'soil_ch3':{'soilmoisture':{'unit':'SYNTHETISCH-%','list':{'1796299200':'BLOCKED-SOIL-CH3'}}},
+            'soil_ch1':{'soilmoisture':{'unit':'SYNTHETISCH-%','list':{'1796299200':'44'}}},
+            'soil_ch10':{'soilmoisture':{'unit':'SYNTHETISCH-%','list':{'1796299200':'48'}}},
+        }
+        payload={'code':0,'data':groups};raw=json.dumps(payload).encode()
+        archive(self.root,STATION,Response(payload,raw),start,end,'5min',fetched=timestamp('2026-12-03T13:30:00Z'))
+        self.build()
+        chosen={'schema_version':1,'stations':[{
+            **policy()['stations'][0],
+            'series':'outdoor_measurements',
+            'exclude_fields':['temp_and_humidity_ch1.temperature','soil_ch3.*'],
+        }]}
+        public=self.folder/'optout';index=publication.publish(self.db,public,chosen)
+        fields={s['api_field'] for s in index['stations'][0]['series']}
+        self.assertIn('outdoor.temperature',fields)
+        self.assertIn('temp_and_humidity_ch1.humidity',fields)
+        self.assertIn('soil_ch1.soilmoisture',fields)
+        self.assertIn('soil_ch10.soilmoisture',fields)
+        self.assertNotIn('temp_and_humidity_ch1.temperature',fields)
+        self.assertNotIn('soil_ch3.soilmoisture',fields)
+        for path in public.rglob('*'):
+            if path.is_file():
+                content=path.read_bytes()
+                for blocked in (b'BLOCKED-EXACT-TEMP',b'BLOCKED-SOIL-CH3',b'temp_and_humidity_ch1.temperature',b'soil_ch3.soilmoisture'):
+                    self.assertNotIn(blocked,content)
+        # Private archive and full database retain the excluded observations intact.
+        db=database.connect(self.db,readonly=True)
+        try:
+            private_fields={r[0] for r in db.execute('SELECT DISTINCT field FROM observations')}
+            self.assertIn('temp_and_humidity_ch1.temperature',private_fields)
+            self.assertIn('soil_ch3.soilmoisture',private_fields)
+        finally:db.close()
 
     def test_public_download_preserves_version_units_and_selected_stations(self):
         from ecowitt_hub.download import load_project

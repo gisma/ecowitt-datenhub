@@ -55,6 +55,42 @@ class PublicArchiveTests(unittest.TestCase):
                 for private in (b'PRIVATE-INDOOR', b'PRIVATE-BATTERY', b'PRIVATE-AD'):
                     self.assertNotIn(private, path.read_bytes())
 
+    def test_direct_export_applies_exclude_fields_exact_and_wildcard(self):
+        groups = {
+            'temp_and_humidity_ch1': {
+                'temperature': {'unit': 'SYNTHETISCH-°C', 'list': {'1796299200': 'BLOCKED-TEMP'}},
+                'humidity': {'unit': 'SYNTHETISCH-%', 'list': {'1796299200': '62'}},
+            },
+            'soil_ch3': {'soilmoisture': {'unit': 'SYNTHETISCH-%', 'list': {'1796299200': 'BLOCKED-SOIL3'}}},
+            'soil_ch1': {'soilmoisture': {'unit': 'SYNTHETISCH-%', 'list': {'1796299200': '55'}}},
+        }
+        data = {'code': 0, 'data': groups}
+        archive(self.root, STATION, Response(data, json.dumps(data).encode()),
+                timestamp('2026-12-03T00:00:00Z'), timestamp('2026-12-04T00:00:00Z'),
+                '5min', fetched=timestamp('2026-12-03T14:30:00Z'))
+        selected = {'schema_version': 1, 'stations': [{
+            **policy()['stations'][0],
+            'series': 'outdoor_measurements',
+            'exclude_fields': ['temp_and_humidity_ch1.temperature', 'soil_ch3.*'],
+        }]}
+        with archive_source(self.root, selected) as source:
+            source_fields = {r[0] for r in source.execute('SELECT DISTINCT field FROM observations')}
+            self.assertNotIn('temp_and_humidity_ch1.temperature', source_fields)
+            self.assertNotIn('soil_ch3.soilmoisture', source_fields)
+            self.assertIn('temp_and_humidity_ch1.humidity', source_fields)
+            self.assertIn('soil_ch1.soilmoisture', source_fields)
+            index = publication.publish(None, self.folder / 'public-optout', selected, source_connection=source)
+        fields = {s['api_field'] for s in index['stations'][0]['series']}
+        self.assertIn('temp_and_humidity_ch1.humidity', fields)
+        self.assertIn('soil_ch1.soilmoisture', fields)
+        self.assertNotIn('temp_and_humidity_ch1.temperature', fields)
+        self.assertNotIn('soil_ch3.soilmoisture', fields)
+        for path in (self.folder / 'public-optout').rglob('*'):
+            if path.is_file():
+                content = path.read_bytes()
+                for blocked in (b'BLOCKED-TEMP', b'BLOCKED-SOIL3'):
+                    self.assertNotIn(blocked, content)
+
     def test_missing_original_is_an_error_not_an_invented_unit(self):
         for path in (self.root / 'stations').rglob('*.json'):
             if not path.name.endswith('.request.json'): path.unlink()
