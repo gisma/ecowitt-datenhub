@@ -36,7 +36,7 @@ Der Abruf fordert metrische Einheiten an: °C, hPa, m/s und mm. Die tatsächlich
 
 Der laufende Arbeitsbestand liegt getrennt vom Programmcode in einem eigenen GitHub-Datenrepository. Rohantworten, Herkunft, Tabellen und Abrufberichte werden dort nach jedem Lauf gesichert. Die Wiederaufnahme verwendet diesen Archivstand und benötigt nach der einmaligen Übernahme alter Releases keine veröffentlichten Datenpakete.
 
-Die neue Freigabe erstellt eine öffentliche SQLite-Datenbank aus erlaubten Messreihen und Metadaten. Sie ruft keine neuen Ecowitt-Daten ab. Die SQLite-Prüfsumme ist die öffentliche Datenversion. Der Downloadclient erzeugt daraus ausgewählte Stationstabellen mit zusätzlicher gelieferter Einheit `unit` und `public_version` als Herkunft. Private Originalantworten werden nicht mitveröffentlicht. Bisherige ZIP-Vorlaufpakete mit `hub-index.json` bleiben lesbar. [Betrieb und Umstellung](github.md).
+Die neue Freigabe erstellt eine öffentliche SQLite-Datenbank aus erlaubten Messreihen und Metadaten. Sie ruft keine neuen Ecowitt-Daten ab. Eine Zeitkennung bezeichnet den öffentlichen Datenstand. Der Downloadclient erzeugt daraus ausgewählte Stationstabellen mit zusätzlicher gelieferter Einheit `unit` und `public_version` als Herkunft. Private Originalantworten werden nicht mitveröffentlicht. Bisherige ZIP-Vorlaufpakete mit `hub-index.json` bleiben lesbar. [Betrieb und Umstellung](github.md).
 
 ## Änderungen und erneute Abrufe
 

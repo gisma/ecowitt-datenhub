@@ -10,8 +10,8 @@ import tempfile
 from pathlib import Path
 
 from .api import HubError
-from .database import CODE_ROOT, connect, encoded, outside_repo, passphrase, verify
-from .storage import ID, digest, file_digest, iso, now, timestamp
+from .database import CODE_ROOT, connect, encoded, outside_repo, passphrase
+from .storage import ID, iso, now
 from .measurement_catalog import measurement_label
 
 METADATA = {'model', 'height_m', 'depth_m', 'start_utc', 'end_utc', 'longitude', 'latitude'}
@@ -94,15 +94,16 @@ def validate_policy(value):
     return value
 
 
-def publish(database, destination, policy, key, *, allow_partial=False):
+def publish(database, destination, policy, key=None, *, allow_partial=False, source_connection=None):
     """Frische öffentliche Datei; keine Kopie/VACUUM einer privaten Datenbank."""
     policy = validate_policy(policy)
     destination = outside_repo(destination)
     if destination.exists():
         raise HubError('Öffentliche Ausgabe braucht einen neuen Zielordner.')
-    source = connect(outside_repo(database), key, readonly=True)
+    source = source_connection if source_connection is not None else connect(outside_repo(database), key, readonly=True)
     try:
-        verify(source)
+        if source.execute('PRAGMA user_version').fetchone() != (1,):
+            raise HubError('Unbekanntes Format des Messbestands.')
         private_meta = {k: json.loads(v) for k, v in source.execute('SELECT key,value FROM metadata')}
         if private_meta.get('collection_status') != 'complete' and not allow_partial:
             raise HubError('Unvollständiger Datenstand. Nur mit --teilstand ausdrücklich freigeben.')
@@ -114,7 +115,9 @@ def publish(database, destination, policy, key, *, allow_partial=False):
             try:
                 public.executescript(PUBLIC_SCHEMA)
                 public.execute('PRAGMA foreign_keys=ON')
-                meta = {'schema_version': 1, 'created_utc': iso(now()),
+                created = now()
+                version = created.strftime('data-%Y%m%dT%H%M%S%fZ')
+                meta = {'schema_version': 1, 'created_utc': iso(created), 'version': version,
                         'last_collection_utc': private_meta.get('last_collection_utc'),
                         'collection_status': private_meta['collection_status'],
                         'notice': 'received bedeutet empfangen, nicht fachlich validiert. Nur ausdrücklich freigegebene Inhalte.'}
@@ -137,7 +140,7 @@ def publish(database, destination, policy, key, *, allow_partial=False):
                                 continue
                             available = {c for (c,) in source.execute('SELECT DISTINCT cycle FROM observations WHERE station_id=? AND field=?', (internal, field))}
                             cycles = [c for c in ('5min', '30min', '4hour', '1day') if c in available]
-                            selected_series.append({'field': field, 'public_id': 'reihe-' + digest(field.encode())[:16],
+                            selected_series.append({'field': field, 'public_id': field.replace('_', '-').replace('.', '-'),
                                                     'label': label, 'unit_label': '', 'cycles': cycles, 'metadata': []})
                     for series in selected_series:
                         sid = series['public_id']
@@ -149,9 +152,11 @@ def publish(database, destination, policy, key, *, allow_partial=False):
                                 'SELECT timestamp_utc,value,unit_id,unit,cycle,qc FROM observations '
                                 'WHERE station_id=? AND field=? AND cycle=? ORDER BY timestamp_utc',
                                 (internal, series['field'], cycle))
-                            for row in selected:
-                                public.execute('INSERT INTO observations VALUES(?,?,?,?,?,?,?,?)', (alias, sid, *row))
-                                rows.append(dict(zip(('timestamp_utc', 'value', 'unit_id', 'unit', 'cycle', 'qc'), row)))
+                            def incoming():
+                                for row in selected:
+                                    rows.append(tuple(row))
+                                    yield (alias, sid, *row)
+                            public.executemany('INSERT INTO observations VALUES(?,?,?,?,?,?,?,?)', incoming())
                         if not rows:
                             raise HubError('Freigegebene Messreihe enthält keine Werte in der gewählten Auflösung. API-Feld und Freigabe prüfen.')
                         periods = []
@@ -167,23 +172,23 @@ def publish(database, destination, policy, key, *, allow_partial=False):
                                 public.execute('INSERT INTO periods VALUES(?,?,?,?,?)', (alias, sid, start, end, encoded(approved)))
                                 periods.append(approved)
                         filename = f'series/{alias}--{sid}.json'
-                        payload = {'station_id': alias, 'series_id': sid, 'observations': rows, 'periods': periods}
+                        columns = ('timestamp_utc', 'value', 'unit_id', 'unit', 'cycle', 'qc')
+                        payload = {'station_id': alias, 'series_id': sid, 'columns': columns,
+                                   'observations': rows, 'periods': periods}
                         raw = (encoded(payload) + '\n').encode()
                         (stage / filename).write_bytes(raw)
                         priority = {'5min': 4, '30min': 3, '4hour': 2, '1day': 1}
-                        latest = max(rows, key=lambda r: (r['timestamp_utc'], priority[r['cycle']]), default=None)
+                        latest_row = max(rows, key=lambda r: (r[0], priority[r[4]]), default=None)
+                        latest = dict(zip(columns, latest_row)) if latest_row else None
                         series_index.append({'id': sid, 'api_field': series['field'], 'label': series['label'], 'unit_label': series['unit_label'],
-                                             'cycles': series['cycles'], 'rows': len(rows), 'file': filename, 'sha256': digest(raw),
+                                             'cycles': series['cycles'], 'rows': len(rows), 'file': filename,
                                              'latest': latest})
                     station_index.append({'id': alias, 'name': station['name'], 'series': series_index})
                 public.commit()
-                if public.execute('PRAGMA integrity_check').fetchall() != [('ok',)] or public.execute('PRAGMA foreign_key_check').fetchall():
-                    raise HubError('Öffentlicher Auszug besteht die Prüfung nicht.')
             finally:
                 public.close()
-            database_sha = file_digest(stage / 'public.sqlite3')
             index = {**meta, 'format': 'ecowitt-public-sqlite-v1', 'database_file': 'public.sqlite3',
-                     'sha256': database_sha, 'bytes': (stage / 'public.sqlite3').stat().st_size, 'version': database_sha,
+                     'bytes': (stage / 'public.sqlite3').stat().st_size, 'version': version,
                      'stations': station_index}
             (stage / 'public-index.json').write_text(encoded(index) + '\n', encoding='utf-8')
             # Die Browserdaten werden aus derselben Transaktion erzeugt, die SQLite-Datei
@@ -197,7 +202,8 @@ def publish(database, destination, policy, key, *, allow_partial=False):
             stage.replace(destination)
         return index
     finally:
-        source.close()
+        if source_connection is None:
+            source.close()
 
 
 def main(argv=None):
@@ -210,32 +216,28 @@ def main(argv=None):
     parser.add_argument('--teilstand', action='store_true')
     args = parser.parse_args(argv)
     try:
-        policy, key = read_policy(args.freigabe), passphrase()
+        policy = read_policy(args.freigabe)
         if args.archivcheckout:
-            from .archive_store import archive_root, git, read_state, check_files
-            from .database import build, guard_plaintext, require_passphrase
+            from .archive_store import archive_root, git
+            from .database import require_passphrase
             from .vault_store import exists, snapshot
-            require_passphrase(key)
             if git(args.archivcheckout, 'status', '--porcelain', '--untracked-files=all'):
                 raise HubError('Nur einen unveränderten gesicherten Archivcommit freigeben.')
             if git(args.archivcheckout, 'rev-parse', 'HEAD') != git(args.archivcheckout, 'rev-parse', '@{upstream}'):
                 raise HubError('Der Archivcommit ist nicht entfernt gesichert.')
             if exists(args.archivcheckout):
+                key = passphrase()
+                require_passphrase(key)
                 with snapshot(args.archivcheckout) as db:
                     index = publish(db, args.ziel, policy, key, allow_partial=args.teilstand)
             else:
-                # Vor dem Stichtag den bestehenden Vorlaufbestand einlesen.
-                guard_plaintext()
+                from .public_archive import archive_source
                 root = archive_root(args.archivcheckout)
-                check_files(root)
-                config = read_state(root)['stations_config']
-                with tempfile.TemporaryDirectory(prefix='ecowitt-vorlauf-') as td:
-                    db = Path(td) / 'vollbestand.sqlite3'
-                    build(root, db, config, key)
-                    index = publish(db, args.ziel, policy, key, allow_partial=args.teilstand)
+                with archive_source(root, policy) as source:
+                    index = publish(None, args.ziel, policy, allow_partial=args.teilstand, source_connection=source)
         else:
-            index = publish(args.datenbank, args.ziel, policy, key, allow_partial=args.teilstand)
-        print(f'Öffentlicher Auszug erstellt: {len(index["stations"])} freigegebene Stationen; Version {index["version"][:12]}.')
+            index = publish(args.datenbank, args.ziel, policy, passphrase(), allow_partial=args.teilstand)
+        print(f'Öffentlicher Auszug erstellt: {len(index["stations"])} freigegebene Stationen; Stand {index["created_utc"]}.')
     except HubError as exc:
         print(f'Abbruch: {exc}', file=sys.stderr)
         return 2

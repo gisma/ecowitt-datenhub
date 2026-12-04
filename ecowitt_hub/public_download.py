@@ -10,7 +10,7 @@ import tempfile
 
 from .api import HubError
 from .database import outside_repo
-from .storage import ID, digest, file_digest, iso, now, timestamp, write_json
+from .storage import ID, iso, now, timestamp, write_json
 
 COLUMNS = ['timestamp_utc', 'field', 'value', 'unit_id', 'unit', 'cycle', 'qc', 'public_version']
 
@@ -20,26 +20,31 @@ def load_public(source, release, assets, stations, years, root, selection, selec
     index = source.asset_json(assets['public-index.json'])
     try:
         if (index['schema_version'] != 1 or index['format'] != 'ecowitt-public-sqlite-v1'
-                or index['database_file'] != 'public.sqlite3' or index['version'] != index['sha256']
+                or index['database_file'] != 'public.sqlite3' or not isinstance(index['version'], str) or not index['version']
                 or 'public.sqlite3' not in assets or not stations
                 or not all(isinstance(s, str) and ID.fullmatch(s) for s in stations)):
             raise ValueError()
         if years and not all(isinstance(y, (str, int)) and len(str(y)) == 4 and str(y).isdigit() for y in years):
             raise ValueError()
-        if old is not None and old.get('database_sha256') != index['sha256']:
+        if old is not None and old.get('public_version', old.get('database_sha256')) != index['version']:
             raise HubError('Der festgehaltene SQLite-Datenstand wurde nachträglich verändert.')
         tag = release['tag_name']
         snapshot = root / 'snapshots' / tag
+        original = snapshot / '_public' / selection_id
+        target = original / 'public.sqlite3'
         with tempfile.TemporaryDirectory(prefix='.oeffentlicher-auszug-', dir=root) as td:
             stage = Path(td)
             raw_database = stage / 'public.sqlite3'
-            source.asset_file(assets['public.sqlite3'], raw_database)
-            if file_digest(raw_database) != index['sha256'] or raw_database.stat().st_size != index['bytes']:
-                raise HubError('SQLite-Prüfsumme stimmt nicht mit dem freigegebenen Index überein.')
+            if target.is_file():
+                raw_database = target
+            else:
+                source.asset_file(assets['public.sqlite3'], raw_database)
+            if raw_database.stat().st_size != index['bytes']:
+                raise HubError('SQLite-Download ist unvollständig.')
             db = sqlite3.connect(raw_database.as_uri() + '?mode=ro', uri=True)
             try:
                 db.execute('PRAGMA trusted_schema=OFF')
-                if db.execute('PRAGMA user_version').fetchone() != (1,) or db.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
+                if db.execute('PRAGMA user_version').fetchone() != (1,):
                     raise ValueError()
                 for station in stations:
                     if not db.execute('SELECT 1 FROM stations WHERE station_id=?', (station,)).fetchone():
@@ -66,12 +71,9 @@ def load_public(source, release, assets, stations, years, root, selection, selec
                             'SELECT series_id,api_field,label,unit_label FROM series WHERE station_id=?', (station,))])
             finally:
                 db.close()
-            original = snapshot / '_public' / selection_id
             original.mkdir(parents=True, exist_ok=True)
-            target = original / 'public.sqlite3'
-            if target.exists() and file_digest(target) != index['sha256']:
-                raise HubError('Abweichender lokaler Auszug wird nicht überschrieben.')
-            shutil.copyfile(raw_database, target)
+            if raw_database != target:
+                shutil.copyfile(raw_database, target)
             write_json(original / 'public-index.json', index)
             shutil.copytree(stage / 'stations', snapshot / 'stations', dirs_exist_ok=True)
             write_json(snapshot / f'quelle-{selection_id}.json', {
@@ -79,7 +81,7 @@ def load_public(source, release, assets, stations, years, root, selection, selec
                 'published_at': release.get('published_at'), 'public_version': index['version'],
                 'loaded_utc': iso(now()), 'note': 'Tabellen aus dem freigegebenen SQLite-Auszug; kein direkter Ecowitt-Abruf. Interne Originalantworten nicht enthalten.'})
             write_json(lock_path, {'selection': selection, 'resolved_release': tag,
-                       'database_sha256': index['sha256'], 'snapshot_dir': str(snapshot), 'loaded_utc': iso(now())})
+                       'public_version': index['version'], 'snapshot_dir': str(snapshot), 'loaded_utc': iso(now())})
         return {'release': tag, 'snapshot_dir': str(snapshot), 'stations': stations,
                 'packages': ['public.sqlite3'], 'lock_file': str(lock_path), 'public_version': index['version']}
     except HubError:

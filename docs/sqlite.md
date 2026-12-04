@@ -11,7 +11,7 @@ Der Hub führt einen vollständigen Bestand und erzeugt daraus einen öffentlich
 3. Die bestehende Einrichtung für Ecowitt und das Datenrepository beibehalten. Die neuen Workflow-Dateien müssen auf dem Standardbranch liegen.
 4. **Datenstand veröffentlichen → Run workflow** starten. Der Lauf erstellt den freigegebenen SQLite-Auszug, versioniert ihn als `data-…`-Release und veröffentlicht das Dashboard auf GitHub Pages.
 
-Nach einem erfolgreichen Lauf von **Wetterdaten abrufen** startet die Veröffentlichung automatisch. Ein Teilstand mit ausstehenden Anfragen oder Abruffehlern wird standardmäßig nicht veröffentlicht; die bisherige öffentliche Version bleibt bestehen. Einen solchen Stand nur über den manuellen Veröffentlichungslauf mit **Teilstand ausdrücklich freigeben** bereitstellen.
+Nach einem erfolgreichen Lauf von **Wetterdaten abrufen** startet die Veröffentlichung automatisch. Ein bereits erfolgreich veröffentlichter identischer Archiv-, Freigabe- und Programmstand wird übersprungen; dabei wird nur eine kleine Veröffentlichungsmarkierung gespeichert. Entfällt diese Markierung aus dem GitHub-Cache, wird der Auszug erneut erstellt. Ein Teilstand mit ausstehenden Anfragen oder Abruffehlern wird standardmäßig nicht veröffentlicht; die bisherige öffentliche Version bleibt bestehen. Einen solchen Stand nur über den manuellen Veröffentlichungslauf mit **Teilstand ausdrücklich freigeben** bereitstellen.
 
 Die GitHub-Einrichtung und ein produktiver Lauf sind durch lokale Tests nicht nachgewiesen. Die Passphrase lässt sich nicht aus einem bereits gespeicherten Actions Secret auslesen.
 
@@ -61,7 +61,7 @@ Einsatzmetadaten können je expliziter Reihe über `metadata` freigegeben werden
 2. Vor dem Stichtag den bestehenden Vorlaufbestand lesen. Ab dem Stichtag den letzten verschlüsselten Vollbestand prüfen und in einen getrennten, flüchtigen Arbeitsordner wiederherstellen. Beim erstmaligen Wechsel den bisherigen Vorlaufbestand vollständig übernehmen.
 3. Mit der bisherigen inkrementellen Planung weiter abrufen. Unveränderte API-Antworten, Herkunft und stationsweise Tabellen erhalten.
 4. Ab dem Stichtag eine neue SQLCipher-Datenbank schreiben, wieder öffnen und auf Struktur und Integrität prüfen. Anschließend ausschließlich verschlüsselte Dateien ins Datenrepository committen und ohne erzwungenen Push sichern.
-5. Den öffentlichen Auszug aus dem gesicherten Vollbestand als neue Datenbank erstellen. Keine private Datei kopieren und daraus Spalten löschen.
+5. Den öffentlichen Auszug als neue Datei aus den erlaubten Messreihen erstellen. Vor dem Stichtag werden die Stationstabellen direkt gelesen, ohne dafür einen verschlüsselten Vollbestand aufzubauen. Danach werden die benötigten Reihen aus dem vorhandenen verschlüsselten Vollbestand gelesen.
 
 Vor dem Stichtag wird der bisherige Arbeitsbestand weiter gesichert. Eine bereits vorhandene verschlüsselte Sicherung wird immer weiterverwendet. Private Feldmetadaten dürfen auch vorher ausschließlich in eine verschlüsselte Sicherung eingehen.
 
@@ -108,7 +108,7 @@ Eine QFieldCloud-Verbindung ist damit nicht automatisch eingerichtet. Die Übern
 
 Der Vollbestand enthält `archive_files` mit Originalbytes und Prüfsummen, `observations`, `stations`, `hubs`, `deployments`, `mappings` und die Sicht `assigned_observations`. Die öffentliche Datenbank enthält nur `stations`, `series`, `observations`, gegebenenfalls freigegebene `periods` und öffentliche Angaben zum Datenstand. Geräte-/Kontokennungen und Originalantworten gehören nicht in den öffentlichen Auszug.
 
-Einheiten werden aus den Originalantworten übernommen. Fehlt dort eine Einheit, bleibt sie unbekannt; es wird keine anhand eines Kanalnamens erfunden. Auflösungen und Einheiten bleiben getrennt. Das Dashboard lädt pro ausgewählter Reihe eine zusätzlich aus demselben Auszug erzeugte JSON-Datei und prüft deren Prüfsumme. Der SQLite-Download wird ebenfalls geprüft. Die öffentliche SQLite-Prüfsumme ist die Datenversion, auch in den abgeleiteten CSV-Dateien.
+Einheiten werden aus den Originalantworten übernommen. Fehlt dort eine Einheit, bleibt sie unbekannt. Auflösungen und Einheiten bleiben getrennt. Das Dashboard lädt kompakte Messreihen mit einmaliger Spaltenliste, verwendet den Browsercache und führt keine SHA-Prüfung durch. Der SQLite-Download läuft direkt über den Browser. Eine Zeitkennung wie `data-20261204T120000000000Z` bezeichnet den öffentlichen Datenstand, auch in den abgeleiteten CSV-Dateien. Die Prüfungen der vollständigen privaten Sicherung bleiben davon getrennt.
 
 Der Downloadclient versteht neue SQLite-Releases und bestehende ZIP-Vorlaufreleases. Projekte halten ihre ausgewählte Release-ID fest, bis ausdrücklich aktualisiert wird. Öffentliche Daten tragen `public_version` als Herkunft; sie behaupten keinen Zugang zu privaten Rohantworten.
 

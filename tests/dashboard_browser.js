@@ -18,7 +18,7 @@ document.getElementById('reset').click();check(document.getElementById('count').
 let blob=null;const original=URL.createObjectURL;URL.createObjectURL=value=>{blob=value;return original(value);};
 const oldClick=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){};
 document.getElementById('csv').click();await wait(()=>blob!==null);check((await blob.text()).includes('public_version'),'CSV mit Datenversion');
-blob=null;document.getElementById('sqlite').click();await wait(()=>blob!==null);const raw=new Uint8Array(await blob.arrayBuffer());check(new TextDecoder().decode(raw.slice(0,15))==='SQLite format 3','SQLite-Download geprüft');
+let sqliteLink='';HTMLAnchorElement.prototype.click=function(){sqliteLink=this.href;};document.getElementById('sqlite').click();check(sqliteLink.includes('public.sqlite3?v='),'Direkter SQLite-Download ohne Laden in den Arbeitsspeicher');
 HTMLAnchorElement.prototype.click=oldClick;URL.createObjectURL=original;
 check(!document.getElementById('workspace').innerText.includes('PRIVATE-BATTERY'),'Keine privaten Prüfdaten im Dashboard');
 out.textContent='OK: '+count+' Browserprüfungen; synthetische Daten.';

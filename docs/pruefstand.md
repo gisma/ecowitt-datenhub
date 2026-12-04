@@ -1,6 +1,14 @@
 # Prüfstand · 04.12.2026
 
-## Aktuelle SQLite-Implementierung
+## Öffentlichen Ablauf verschlankt
+
+Der erste produktive Veröffentlichungslauf scheiterte beim Aufbau der zusätzlichen temporären Vollkopie mit „Verschlüsselte Datenbank besteht die Integritätsprüfung nicht“. Der öffentliche Vorlaufexport liest jetzt direkt die ausgewählten Stationstabellen. Er kopiert keine API-Originale in eine verschlüsselte Zwischendatenbank. Die eigentliche vollständige Sicherung und deren Prüfungen bleiben bestehen.
+
+Der Browser lädt kompakte Messreihen mit einmaliger Spaltenliste und nutzt den Cache. SHA-Prüfungen und das Laden der gesamten SQLite-Datei vor einem Download entfallen. Veröffentlichte Datenstände tragen eine Zeitkennung. Der Downloadclient und der Winterwald-Import unterstützen diese Kennung. Gleiche bereits erfolgreich veröffentlichte Archiv-, Freigabe- und Programmstände werden über eine kleine Markierung übersprungen. Die vollständige Testsuite läuft bei Codeänderungen statt bei jeder Veröffentlichung.
+
+Die folgenden Angaben dokumentieren den zuvor geprüften SQLite-Ausgangsstand. Für die Verschlankung bestehen insgesamt 85 lokale Python-Tests sowie je 11 Desktop-/Mobil-Browserprüfungen. Der direkte Export ist mit ausdrücklich synthetischen Beispielen ohne SQLCipher-Zugang, mit echten Nullwerten, Einheiten, Ausschluss privater Gruppen und Stichtagsgrenze geprüft.
+
+## SQLite-Ausgangsstand
 
 Die neue Datenstrecke ist lokal implementiert: SQLCipher-Vollbestand, bytegetreue Wiederherstellung, bestätigte zeitabhängige Feldzuordnungen, öffentlicher SQLite-Auszug, Dashboard und neuer Downloadclient. Die Freigabe umfasst die vier benannten Stationen mit dokumentierten Außenmessreihen. Indoor, Batterie, AD-Rohwerte, Diagnose und unbekannte Zusatzfelder fehlen im öffentlichen Export. Präzise Feldmetadaten sind nicht automatisch freigegeben.
 

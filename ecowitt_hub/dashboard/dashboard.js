@@ -47,13 +47,11 @@ export function simplify(points,limit=1200) {
 }
 function displayTime(value){return value?new Date(value).toLocaleString('de-DE',{timeZone:'UTC',dateStyle:'medium',timeStyle:'short'})+' UTC':'—';}
 function download(raw,type,name){const url=URL.createObjectURL(new Blob([raw],{type})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-async function sha256(raw){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw))).map(b=>b.toString(16).padStart(2,'0')).join('');}
-async function getBytes(file,hash){
-  const response=await fetch(file,{cache:'no-store'});
-  if(!response.ok) throw Error('Die Daten konnten nicht geladen werden. Bitte später erneut versuchen.');
-  const raw=await response.arrayBuffer();
-  if(hash && await sha256(raw)!==hash) throw Error('Die Dateien gehören nicht zum selben Datenstand. Bitte die Seite neu laden.');
-  return raw;
+async function getData(file,version){
+  const url=version?file+'?v='+encodeURIComponent(version):file;
+  const response=await fetch(url,{cache:version?'force-cache':'no-cache'});
+  if(!response.ok)throw Error('Die Daten konnten nicht geladen werden. Bitte später erneut versuchen.');
+  return response.json();
 }
 async function init(){
   const $=id=>document.getElementById(id);
@@ -108,10 +106,10 @@ async function init(){
     message('Messreihe wird geladen …');
     try{
       if(!/^series\/[a-z0-9-]+--[a-z0-9-]+\.json$/.test(s.file))throw Error('Ungültiger Datenverweis.');
-      const data=JSON.parse(new TextDecoder().decode(await getBytes(s.file,s.sha256)));
+      const data=await getData(s.file,index.version);
       if(request!==generation)return;
       if(data.station_id!==station().id || data.series_id!==s.id)throw Error('Messreihe gehört nicht zur Auswahl.');
-      rows=data.observations;periods=data.periods;
+      rows=data.columns?data.observations.map(row=>Object.fromEntries(data.columns.map((key,i)=>[key,row[i]]))):data.observations;periods=data.periods;
       const units=[...new Set(rows.map(unitKey))].sort();options('unit',units.map(u=>[u,(u.split('|')[1]||'Einheit unbekannt')+' · Kennung '+(u.split('|')[0]||'fehlt')]));$('unit-control').hidden=units.length<=1;
       $('periods').hidden=!periods.length;
       const labels={start_utc:'Gültig ab',end_utc:'Gültig bis (exklusiv)',model:'Sensormodell',height_m:'Messhöhe (m)',depth_m:'Messtiefe (m)',longitude:'Längengrad',latitude:'Breitengrad'};
@@ -130,20 +128,20 @@ async function init(){
       button.append(label,value,time);button.addEventListener('click',()=>{$('series').value=item.id;loadSeries();$('series-label').scrollIntoView({behavior:'smooth',block:'center'});});return button;
     }));loadSeries();
   };
-  const sqlite=async(event)=>{
-    const button=event.currentTarget;button.disabled=true;
-    try{message('Datenbank wird geladen und geprüft …');const bytes=await getBytes('public.sqlite3',index.sha256);download(bytes,'application/vnd.sqlite3','ecowitt-'+index.version.slice(0,12)+'.sqlite3');message('Download des geprüften Datenstands gestartet.');}
-    catch(error){message(error.message,true);}finally{button.disabled=false;}
+  const sqlite=()=>{
+    const a=document.createElement('a');a.href='public.sqlite3?v='+encodeURIComponent(index.version);
+    a.download='ecowitt-'+index.version+'.sqlite3';document.body.append(a);a.click();a.remove();
+    message('SQLite-Download gestartet.');
   };
   $('sqlite').addEventListener('click',sqlite);$('empty-sqlite').addEventListener('click',sqlite);
-  $('csv').addEventListener('click',()=>{if(filtered.length)download(makeCsv(filtered,station().id,series().id,index.version),'text/csv;charset=utf-8',station().id+'-'+series().id+'.csv');});
+  $('csv').addEventListener('click',()=>{if(filtered.length)download(makeCsv(filtered,station().id,series().api_field||series().id,index.version),'text/csv;charset=utf-8',station().id+'-'+series().id+'.csv');});
   $('station').addEventListener('change',loadStation);$('series').addEventListener('change',loadSeries);
   for(const id of ['from','until','cycle','unit'])$(id).addEventListener('change',render);
   $('reset').addEventListener('click',()=>{$('from').value='';$('until').value='';render();});
   try{
-    index=JSON.parse(new TextDecoder().decode(await getBytes('public-index.json')));
-    if(index.format!=='ecowitt-public-sqlite-v1'||!Array.isArray(index.stations)||!/^[a-f0-9]{64}$/.test(index.sha256))throw Error('Unbekannter Datenstand.');
-    $('fetched').textContent=displayTime(index.last_collection_utc);$('collection').textContent=index.collection_status==='complete'?'Ohne gemeldete Abruffehler':'Teilstand';$('version').textContent=index.version.slice(0,16);$('version').title=index.version;
+    index=await getData('public-index.json');
+    if(index.format!=='ecowitt-public-sqlite-v1'||!Array.isArray(index.stations)||typeof index.version!=='string')throw Error('Unbekannter Datenstand.');
+    $('fetched').textContent=displayTime(index.last_collection_utc);$('collection').textContent=index.collection_status==='complete'?'Ohne gemeldete Abruffehler':'Teilstand';$('version').textContent=displayTime(index.created_utc);$('version').title=index.version;
     if(!index.stations.some(s=>s.series.length)){$('empty').hidden=false;message('Öffentlicher Datenstand · '+displayTime(index.created_utc));return;}
     index.stations=index.stations.filter(s=>s.series.length);options('station',index.stations.map(s=>[s.id,s.name]));$('workspace').hidden=false;await loadStation();
   }catch(error){message(error.message||'Datenstand nicht verfügbar.',true);}

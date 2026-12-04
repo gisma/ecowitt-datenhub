@@ -100,7 +100,7 @@ Die neue Version von **Datenstand veröffentlichen** ersetzt den bisherigen öff
 3. `public.sqlite3` und `public-index.json` als versioniertes `data-…`-Release bereitstellen.
 4. Das Dashboard mit den aus demselben Auszug abgeleiteten Browserdateien auf GitHub Pages veröffentlichen.
 
-Vor dem Stichtag kann der Vorlaufbestand für den Export vorübergehend in eine verschlüsselte Arbeitsdatenbank eingelesen werden. Dafür wird bereits die Datenbank-Passphrase benötigt. Das ändert den Zeitpunkt der dauerhaften Archivumschaltung nicht.
+Vor dem Stichtag werden die freigegebenen Stationstabellen direkt eingelesen. Dafür wird keine verschlüsselte Vollkopie aufgebaut und keine Passphrase benötigt. Ab dem Stichtag wird der bestehende verschlüsselte Vollbestand geöffnet. Identische bereits veröffentlichte Archiv-, Freigabe- und Programmstände werden anhand einer kleinen Cache-Markierung übersprungen. Die technischen Tests laufen im eigenen Testworkflow bei Codeänderungen; sie werden nicht für jede Veröffentlichung wiederholt.
 
 Ausstehende Anfragen oder Abruffehler im letzten Bericht blockieren die Freigabe. Falls dieser Stand ausdrücklich benötigt wird, manuell **Teilstand … ausdrücklich freigeben** aktivieren. Öffentlicher Index und Dashboard zeigen den Teilstatus. Ein vollständiger Abrufstatus ist kein Nachweis lückenloser oder validierter Messungen.
 
