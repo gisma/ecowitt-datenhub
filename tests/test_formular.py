@@ -101,7 +101,7 @@ class FormularTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / 'neues-projekt'
             create(path, web_only=True)
-            self.assertEqual((path / 'webformular.html').read_text(), web_html())
-            self.assertEqual(json.loads((path / 'installation-leer.json').read_text()), empty())
+            self.assertEqual((path / 'webformular.html').read_text(encoding='utf-8'), web_html())
+            self.assertEqual(json.loads((path / 'installation-leer.json').read_text(encoding='utf-8')), empty())
             with self.assertRaises(FormularError):
                 create(path, web_only=True)
