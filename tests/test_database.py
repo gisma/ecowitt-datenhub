@@ -145,20 +145,21 @@ class DatabaseTests(unittest.TestCase):
 
     def test_failed_field_replacement_preserves_existing_record(self):
         value = self.add_installation()
-        target = self.root / 'field/synthetisch/installation.json'
+        target = self.root.resolve() / 'field/synthetisch/installation.json'
         before = target.read_bytes()
         original = self.folder / 'installation.json'
         value['hubs'][0]['notes'] = 'Synthetische Änderung'
         write_json(original, value)
 
-        replace = Path.replace
+        path_type = type(target)
+        replace = path_type.replace
 
         def fail_installing_record(path, destination):
             if destination in (target, target.parent):
                 raise OSError('Simulated archive write failure')
             return replace(path, destination)
 
-        with patch.object(Path, 'replace', fail_installing_record), self.assertRaises(OSError):
+        with patch.object(path_type, 'replace', fail_installing_record), self.assertRaises(OSError):
             database.sync_field(original, self.root)
 
         self.assertEqual(target.read_bytes(), before)
@@ -368,7 +369,8 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(loaded['public_version'],index['version'])
         import csv
         table=next((Path(loaded['snapshot_dir'])/'stations/oeffentlich/tables').glob('*.csv'))
-        with table.open() as stream:rows=list(csv.DictReader(stream))
+        with table.open(encoding='utf-8', newline='') as stream:
+            rows = list(csv.DictReader(stream))
         self.assertEqual(len(rows),3);self.assertEqual(rows[0]['field'],'outdoor.temperature')
         self.assertEqual(rows[0]['unit'],'SYNTHETISCH-°C');self.assertEqual(rows[0]['public_version'],index['version'])
         self.assertNotIn('source_sha256',rows[0])

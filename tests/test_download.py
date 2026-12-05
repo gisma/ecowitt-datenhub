@@ -26,7 +26,7 @@ class FakeSource:
                 'assets': [{'name': p.name, 'url': p.name} for p in self.path.iterdir() if p.is_file()]}
 
     def asset_json(self, asset):
-        return json.loads((self.path / asset['name']).read_text())
+        return json.loads((self.path / asset['name']).read_bytes())
 
     def asset_file(self, asset, target):
         self.downloads.append(asset['name'])
