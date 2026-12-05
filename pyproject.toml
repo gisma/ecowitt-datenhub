@@ -7,6 +7,7 @@ name = "ecowitt-datenhub"
 version = "0.3.0"
 description = "Stationsweise Archivierung von Wetterdaten aus der offiziellen Ecowitt-API"
 requires-python = ">=3.11"
+dependencies = ["tzdata>=2024.1"]
 license = "MIT"
 
 [project.optional-dependencies]

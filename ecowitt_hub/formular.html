@@ -54,7 +54,7 @@
 </ol></section><div class="station-picker"><div class="field-heading"><label for="station-picker" data-i18n="stationPickerLabel">Station für die Feldaufnahme</label><button type="button" class="help-toggle" aria-expanded="false" aria-controls="station-picker-help" aria-label="Hilfe zur Stationsauswahl" data-i18n="helpBtn">Hilfe</button></div><select id="station-picker" aria-describedby="station-picker-help"></select><p class="help field-help" id="station-picker-help" hidden data-i18n="stationPickerHelp">Wähle die Station aus der Datenhub-Konfiguration oder „Weitere Installation“. Für jede Station lädst du eine eigene JSON-Datei herunter. Beim Wechsel bleiben die übernommenen Einträge dieses Fensters erhalten.</p></div><div class="notice" data-i18n="notice">Einträge bleiben bis zum JSON-Download nur in diesem Fenster. Aufnahmedaten außerhalb des Code-Repos speichern. Fotos separat im Projektordner ablegen.</div><div id="message" role="status" aria-live="polite"></div>
 <section id="panel" role="tabpanel" tabindex="0"><div class="heading"><div><h2 id="title"></h2><p id="description" class="hint"></p></div></div><div id="hub-first" class="hub-first" hidden><div data-i18n="hubFirstText">Du kannst die Modellunterlagen schon öffnen. Für die Erfassung eines Sensors lege zuerst die Hub-Installation an.</div><button id="go-hub" type="button" data-i18n="hubFirstBtn">Hub-Installation öffnen</button></div><div class="grid"><section class="card"><p id="operation-note" class="operation-note" role="status" hidden></p><form id="entry-form"><div id="fields"></div><div class="actions"><button class="primary" id="save" type="submit">Eintrag übernehmen</button><button id="new" type="button" data-i18n="newBtn">Neuer Eintrag</button><button id="rename" type="button" hidden data-i18n="renameBtn">Umbenennen</button><button id="move" type="button" hidden data-i18n="moveBtn">Versetzen</button><button id="replace" type="button" hidden data-i18n="replaceBtn">Austauschen</button><button id="remove" type="button" hidden data-i18n="removeBtn">Entfernen</button></div></form></section><aside class="form-side"><section class="card device-catalog" id="device-catalog" aria-labelledby="catalog-title" hidden>
 <h3 id="catalog-title">Modelle und Unterlagen</h3><p class="hint" data-i18n="catalogHint">Vergleiche die Geräte anhand von Herstellerfoto und Unterlagen. „Übernehmen“ trägt das Modell ins Formular ein.</p>
-<div id="device-cards" class="device-cards" role="region" aria-label="Modellliste" tabindex="0"></div></section><section class="card"><h3 id="list-title">Erfasste Einträge</h3><p id="storage-state"></p><ul id="records"></ul><details><summary data-i18n="notesSummary">Hinweise zur Aufnahme</summary><p data-i18n="note1">Die Installation ist die Wurzel. Jede Sensorbelegung verweist auf einen Hub, erhält aber eigene Koordinaten und einen eigenen Zeitraum.</p><p data-i18n="note2">Bei Kombisensoren dieselbe physische Sensor-ID in den betreffenden Gruppen verwenden. Die Kapazitäten zählen Datenkanäle je Gruppe, keine zusätzlichen Geräte.</p><p data-i18n="note3">Bei Versetzung den alten Einsatz beenden und einen neuen anlegen. Aufklebercode unverändert erfassen und den Aufkleber fotografieren. Die Zuordnung zu Funk-ID und Kanal am Empfänger prüfen und mit Beleg bestätigen. Ohne Nachweis bleibt sie offen.</p><p data-i18n="note4">Unter „Messgrößen und Cloud“ beliebig viele Messgrößen pro Einsatz erfassen. Cloud-Felder und Einheiten werden nicht geraten. Bestätigte Zuordnungen benötigen einen Nachweis.</p><p data-i18n="note5">Zeiten benötigen Sekunden und eine Zeitzone: JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz. Ein offenes Ende bedeutet laufender Einsatz.</p><p data-i18n="note6">JSON öffnen lädt einen vollständigen Stand. JSON herunterladen sichert den gesamten Stand. Ein Austausch mit QField erfolgt über die Projektwerkzeuge; die Mobilgeräteanleitung liegt unter docs/qfield.md im Repository.</p></details></section></aside></div></section>
+<div id="device-cards" class="device-cards" role="region" aria-label="Modellliste" tabindex="0"></div></section><section class="card"><h3 id="list-title">Erfasste Einträge</h3><p id="storage-state"></p><ul id="records"></ul><details><summary data-i18n="notesSummary">Hinweise zur Aufnahme</summary><p data-i18n="note1">Die Installation ist die Wurzel. Jede Sensorbelegung verweist auf einen Hub, erhält aber eigene Koordinaten und einen eigenen Zeitraum.</p><p data-i18n="note2">Bei Kombisensoren dieselbe physische Sensor-ID in den betreffenden Gruppen verwenden. Die Kapazitäten zählen Datenkanäle je Gruppe, keine zusätzlichen Geräte.</p><p data-i18n="note3">Bei Versetzung den alten Einsatz beenden und einen neuen anlegen. Aufklebercode unverändert erfassen und den Aufkleber fotografieren. Die Zuordnung zu Funk-ID und Kanal am Empfänger prüfen und mit Beleg bestätigen. Ohne Nachweis bleibt sie offen.</p><p data-i18n="note4">Unter „Messgrößen und Cloud“ beliebig viele Messgrößen pro Einsatz erfassen. Cloud-Felder und Einheiten werden nicht geraten. Bestätigte Zuordnungen benötigen einen Nachweis.</p><p data-i18n="note5">Aufstell- und Wechseltag im Kalender auswählen. Ein leeres Enddatum bedeutet: Der Einsatz läuft noch.</p><p data-i18n="note6">JSON öffnen lädt einen vollständigen Stand. JSON herunterladen sichert den gesamten Stand. Ein Austausch mit QField erfolgt über die Projektwerkzeuge; die Mobilgeräteanleitung liegt unter docs/qfield.md im Repository.</p></details></section></aside></div></section>
 <footer id="sources"></footer></main></div>
 <script id="form-schema" type="application/json">__FORMULAR_SCHEMA__</script>
 <script>
@@ -122,10 +122,10 @@ const UI = {
   confirmRemove: 'Eintrag aus diesem geöffneten Stand entfernen?',
   confirmImport: 'Offene Änderungen verwerfen und die gewählte Datei öffnen?',
   loadedForEdit: 'Eintrag zur Bearbeitung geladen.',
-  noteMoveDep: 'Trage die neue Einsatz-ID, den neuen Messort und den tatsächlichen Beginn ein. Zu diesem Zeitpunkt endet der bisherige Einsatz.',
-  noteReplaceDep: 'Wähle den Ersatzsensor oder gib seine neue Sensor-ID ein. Ergänze Einsatz-ID und Wechselzeit. Die Zuordnung wird für den Folgeeinsatz geprüft.',
-  noteMoveHub: 'Trage den neuen Hubstandort und die tatsächliche Wechselzeit unter „Aufgestellt seit“ ein.',
-  noteReplaceHub: 'Gib Modell, Firmware und die Wechselzeit unter „Aufgestellt seit“ ein. Die bisherigen aktiven Kanalbelegungen enden zum Wechsel. Lege neue Belegungen nach der Prüfung am neuen Empfänger an.',
+  noteMoveDep: 'Trage die neue Einsatz-ID, den neuen Messort und den tatsächlichen Wechseltag ein. An diesem Tag endet der bisherige Einsatz.',
+  noteReplaceDep: 'Wähle den Ersatzsensor oder gib seine neue Sensor-ID ein. Ergänze Einsatz-ID und Wechseltag. Die Zuordnung wird für den Folgeeinsatz geprüft.',
+  noteMoveHub: 'Trage den neuen Hubstandort und die Wechseltag unter „Aufstelltag“ ein.',
+  noteReplaceHub: 'Gib Modell, Firmware und den Wechseltag unter „Aufstelltag“ ein. Die bisherigen aktiven Kanalbelegungen enden zum Wechsel. Lege neue Belegungen nach der Prüfung am neuen Empfänger an.',
   savedMsg: 'Eintrag übernommen. Den vollständigen Stationsstand als JSON herunterladen.',
   renameMsg: 'Ändere den Installationsnamen und übernimm den Eintrag.',
   newMsg: 'Neuer leerer Eintrag.',
@@ -140,9 +140,9 @@ const UI = {
   note2: 'Bei Kombisensoren dieselbe physische Sensor-ID in den betreffenden Gruppen verwenden. Die Kapazitäten zählen Datenkanäle je Gruppe, keine zusätzlichen Geräte.',
   note3: 'Bei Versetzung den alten Einsatz beenden und einen neuen anlegen. Aufklebercode unverändert erfassen und den Aufkleber fotografieren. Die Zuordnung zu Funk-ID und Kanal am Empfänger prüfen und mit Beleg bestätigen. Ohne Nachweis bleibt sie offen.',
   note4: 'Unter „Messgrößen und Cloud“ beliebig viele Messgrößen pro Einsatz erfassen. Cloud-Felder und Einheiten werden nicht geraten. Bestätigte Zuordnungen benötigen einen Nachweis.',
-  note5: 'Zeiten benötigen Sekunden und eine Zeitzone: JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz. Ein offenes Ende bedeutet laufender Einsatz.',
+  note5: 'Aufstell- und Wechseltag im Kalender auswählen. Ein leeres Enddatum bedeutet: Der Einsatz läuft noch.',
   note6: 'JSON öffnen lädt einen vollständigen Stand. JSON herunterladen sichert den gesamten Stand. Ein Austausch mit QField erfolgt über die Projektwerkzeuge; die Mobilgeräteanleitung liegt unter docs/qfield.md im Repository.',
-  errTimeFormat: 'Zeitformat: JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz.',
+  errTimeFormat: 'Bitte einen gültigen Tag im Kalender auswählen.',
   errCalendar: 'Ungültiger Kalenderzeitpunkt.',
   errTime: 'Ungültiger Zeitpunkt.',
   errFields: 'Datensatz hat andere Felder als die gemeinsame Vorlage.',
@@ -233,10 +233,10 @@ const UI = {
   confirmRemove: 'Remove this entry from the current record?',
   confirmImport: 'Discard unsaved changes and open the selected file?',
   loadedForEdit: 'Entry loaded for editing.',
-  noteMoveDep: 'Enter the new deployment ID, new site, and actual relocation time. The previous deployment ends at that timestamp.',
+  noteMoveDep: 'Enter the new deployment ID, new site, and actual relocation date. The previous deployment ends on that day.',
   noteReplaceDep: 'Choose the replacement sensor or enter a new sensor ID, deployment ID, and replacement time. Re-verify assignment for the new deployment.',
-  noteMoveHub: 'Enter the new hub location and actual change timestamp under "Installed Since".',
-  noteReplaceHub: 'Enter model, firmware, and change timestamp under "Installed Since". Active sensor deployments will end at that timestamp; add new ones after checking the new receiver.',
+  noteMoveHub: 'Enter the new hub location and change date under "Installation date".',
+  noteReplaceHub: 'Enter model, firmware, and change date under "Installation date". Active sensor deployments will end at that timestamp; add new ones after checking the new receiver.',
   savedMsg: 'Entry applied. Download the complete station record as JSON.',
   renameMsg: 'Update the installation name and apply the entry.',
   newMsg: 'New blank entry.',
@@ -251,9 +251,9 @@ const UI = {
   note2: 'For combo sensors, reuse the same physical sensor ID across the relevant groups. Capacities count data channels per group, not separate devices.',
   note3: 'When relocating a sensor, end the old deployment and create a new one. Record the sticker code verbatim and photograph it. Confirm radio ID and channel at the receiver with evidence; otherwise leave status open.',
   note4: 'Under "Measurements & Cloud", record as many variables per deployment as needed. Never guess API fields or units; confirmed mappings require evidence.',
-  note5: 'Timestamps require seconds and timezone: YYYY-MM-DDThh:mm:ssZ or with UTC offset. An empty end timestamp indicates an ongoing deployment.',
+  note5: 'Choose installation and change dates in the calendar. Leave the end date empty for an ongoing deployment.',
   note6: 'Open JSON loads a full snapshot; Download JSON saves the full snapshot. Exchange with QField uses the project CLI tools (see docs/qfield.md).',
-  errTimeFormat: 'Timestamp format: YYYY-MM-DDThh:mm:ssZ or with UTC offset.',
+  errTimeFormat: 'Please select a valid day in the calendar.',
   errCalendar: 'Invalid calendar timestamp.',
   errTime: 'Invalid timestamp.',
   errFields: 'Record fields do not match the shared form schema.',
@@ -291,6 +291,13 @@ function emptyData(){return {schema_version:3,hubs:[],deployments:Object.fromEnt
 const legacyDefaults={sensor_code:'',code_photo:'',assignment_status:'offen',assignment_method:'',assignment_note:''};
 function capacity(group,hub){return schema.model_limits?.[hub?.model?.trim().toUpperCase()]?.[group.id]??group.capacity;}
 function parseTime(value){
+ if(/^\d{4}-\d{2}-\d{2}$/.test(value)){
+  const midnight=parseTime(value+'T00:00:00Z');
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:schema.date_timezone||'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(midnight));
+  const p=Object.fromEntries(parts.map(x=>[x.type,x.value])),local=new Date(0);
+  local.setUTCFullYear(Number(p.year),Number(p.month)-1,Number(p.day));local.setUTCHours(Number(p.hour),Number(p.minute),Number(p.second),0);
+  return midnight-(local.getTime()-midnight);
+ }
  const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
  if(!m)throw Error(msg().errTimeFormat);
  const [y,mo,d,h,mi,s]=m.slice(1,7).map(Number), dt=new Date(0);dt.setUTCFullYear(y,mo-1,d);dt.setUTCHours(h,mi,s,0);
@@ -525,7 +532,7 @@ function renderField(field,group){
   el.add(new Option(t.pleaseSelect,''));
   for(const [value,title] of choices)el.add(new Option(title,value));
  }else if(field.type!=='multiline'){
-  el.type=['number','integer'].includes(field.type)?'number':'text';
+  el.type=field.input==='date'?'date':['number','integer'].includes(field.type)?'number':'text';
   el.autocomplete='off';
   if(el.type==='number'){
    el.step=field.type==='integer'?'1':'any';
@@ -565,7 +572,9 @@ function renderField(field,group){
   reference.hidden=true;
   box.append(reference);
  }
- const get=()=>custom&&el.value===customOption?custom.value:el.value;
+ let originalDate='',shownDate='';
+ const get=()=>field.input==='date'&&originalDate&&el.value===shownDate?originalDate:custom&&el.value===customOption?custom.value:el.value;
+ if(field.input==='date')el.addEventListener('input',()=>{originalDate='';});
  const refresh=()=>{
   if(custom){
    customBox.hidden=el.value!==customOption;
@@ -593,7 +602,8 @@ function renderField(field,group){
  };
  const set=value=>{
   const known=!custom||!value||choices.some(([key])=>key===value);
-  el.value=known?value:customOption;
+  if(field.input==='date'){originalDate=value||'';shownDate=value?value.slice(0,10):'';el.value=shownDate;}
+  else el.value=known?value:customOption;
   if(custom)custom.value=known?'':value;
   refresh();
  };

@@ -29,6 +29,12 @@ for(const model of [...definition.hub_models,...definition.groups.flatMap(group=
 }
 
 assert.equal(validate(fixture).deployments.soil.length,16);
+assert.equal(parseTime('2026-01-01'),parseTime('2026-01-01T00:00:00+01:00'));
+assert.equal(parseTime('2026-07-01'),parseTime('2026-07-01T00:00:00+02:00'));
+assert.equal((parseTime('2026-03-30')-parseTime('2026-03-29'))/3600000,23);
+assert.equal((parseTime('2026-10-26')-parseTime('2026-10-25'))/3600000,25);
+assert.throws(()=>parseTime('2026-02-30'));
+
 const excessive=structuredClone(fixture);excessive.deployments.soil[15].channel='17';assert.throws(()=>validate(excessive));
 const overlap=structuredClone(fixture);overlap.deployments.soil[15].channel='1';assert.throws(()=>validate(overlap));
 const relocation=structuredClone(fixture),old=relocation.deployments.soil[0];old.end_utc='2026-03-01T12:00:00Z';relocation.deployments.soil.push({...old,deployment_id:'SYNTHETISCH-VERSETZT',start_utc:'2026-03-01T13:00:00+01:00',end_utc:'',longitude:'8.002'});assert.equal(validate(relocation).deployments.soil.length,17);
@@ -72,6 +78,12 @@ const firstStation=schema.stations[0],picker=document.getElementById('station-pi
 picker.value=firstStation.id;picker.dispatchEvent(new Event('change'));
 check(form.elements.name.value===firstStation.name&&form.elements.hub_station_id.value===firstStation.id,'Konfigurierte Station vorausgefüllt');
 check(form.elements.longitude.value===''&&form.elements.model.value==='','Keine Standorte oder Modelle vorausgefüllt');
+check(form.elements.installed_utc.type==='date','Kalender statt technischer Zeitzeichenfolge');
+fieldControls.get('installed_utc').set('2026-07-01T09:10:11+02:00');
+check(form.elements.installed_utc.value==='2026-07-01'&&fieldControls.get('installed_utc').get()==='2026-07-01T09:10:11+02:00','Bestehende genaue Zeit bleibt unverändert erhalten');
+form.elements.installed_utc.value='2026-07-02';form.elements.installed_utc.dispatchEvent(new Event('input',{bubbles:true}));
+check(fieldControls.get('installed_utc').get()==='2026-07-02','Neuer Tag ohne erfundene Uhrzeit');
+
 fill({...synthetic.hubs[0],name:'Synthetischer Stationsentwurf',hub_station_id:firstStation.id});
 form.requestSubmit();
 check(picker.selectedOptions[0].textContent==='Synthetischer Stationsentwurf','Anzeigename in Stationsauswahl aktualisiert');
@@ -86,7 +98,7 @@ help.click();check(document.getElementById('model-help').hidden&&!draftDirty,'Fe
 fieldControls.get('model').set('GW3000');
 check(form.elements.model.tagName==='SELECT'&&document.querySelector('.model-reference').href.includes('GW3000Manual.pdf'),'Technischer Link zum gewählten Hub');
 fill(synthetic.hubs[0]);form.requestSubmit();check(data.hubs.length===1,'Hub über Formular erfassen');
-selectTab('soil');fill(synthetic.deployments.soil[15]);
+selectTab('soil');check(form.elements.start_utc.type==='date'&&form.elements.end_utc.type==='date','Einsatzbeginn und Ende als Kalender');fill(synthetic.deployments.soil[15]);
 fieldControls.get('model').set('WH52');
 check(form.elements.model.tagName==='SELECT'&&[...form.elements.model.options].some(option=>option.value==='WN51'),'Ecowitt- und Fine-Offset-Modelle in der Bodenauswahl');
 check([...document.querySelectorAll('.model-reference')].some(link=>link.href.includes('WH52UserManual.pdf')&&!link.hidden),'Technischer Link zum ausgewählten Sensor');

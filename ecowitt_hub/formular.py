@@ -7,9 +7,10 @@ import json
 import math
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 class FormularError(ValueError):
@@ -40,7 +41,28 @@ def group_capacity(group, hub):
     return schema().get('model_limits', {}).get(model, {}).get(group['id'], group['capacity'])
 
 
+def _berlin_midnight_tz(day):
+    # EU DST since 1996: switches at 01:00 UTC on last Sunday of March/October,
+    # so midnight local time is CEST (+02:00) strictly after March's last Sunday
+    # through October's last Sunday inclusive.
+    mar_end = date(day.year, 3, 31)
+    oct_end = date(day.year, 10, 31)
+    mar_sun = mar_end - timedelta(days=(mar_end.weekday() + 1) % 7)
+    oct_sun = oct_end - timedelta(days=(oct_end.weekday() + 1) % 7)
+    return timezone(timedelta(hours=2 if mar_sun < day <= oct_sun else 1))
+
+
 def timestamp(value):
+    if re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
+        parsed = datetime.fromisoformat(value)
+        zone_name = schema().get('date_timezone', 'Europe/Berlin')
+        try:
+            tz = ZoneInfo(zone_name)
+        except ZoneInfoNotFoundError:
+            if zone_name != 'Europe/Berlin':
+                raise
+            tz = _berlin_midnight_tz(parsed.date())
+        return parsed.replace(tzinfo=tz)
     if not TIME_PATTERN.fullmatch(value):
         raise ValueError()
     if not value.endswith('Z') and (int(value[-5:-3]) > 23 or int(value[-2:]) > 59):
@@ -59,6 +81,9 @@ def clean_row(row, fields):
         value = '' if value is None else str(value)
         if field['type'] != 'scan':
             value = value.strip()
+        # QGIS ISO date widgets may serialize a day as a midnight without timezone.
+        if field.get('input') == 'date' and re.fullmatch(r'\d{4}-\d{2}-\d{2}T00:00:00', value):
+            value = value[:10]
         if field.get('required') and not value:
             raise FormularError(f'{name}: required field is missing.')
         if value:

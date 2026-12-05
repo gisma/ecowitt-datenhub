@@ -130,7 +130,10 @@ def create_project(destination, *, lang='de'):
                 layer.setDefaultValueDefinition(index, q.QgsDefaultValue(f'{axis}($geometry)', True))
                 form.setReadOnly(index, True)
             if f['type'] == 'timestamp':
-                rules.append(f'''regexp_match("{name}", '^\\\\d{{4}}-\\\\d{{2}}-\\\\d{{2}}T\\\\d{{2}}:\\\\d{{2}}:\\\\d{{2}}(Z|[+-]\\\\d{{2}}:\\\\d{{2}})$') AND to_datetime("{name}") IS NOT NULL''')
+                widget, config = 'DateTime', {'display_format': 'dd.MM.yyyy', 'field_format': 'yyyy-MM-dd',
+                                             'field_iso_format': True, 'calendar_popup': True,
+                                             'allow_null': not f.get('required', False)}
+                rules.append(f'''regexp_match("{name}", '^\\\\d{{4}}-\\\\d{{2}}-\\\\d{{2}}($|T)') AND to_datetime("{name}") IS NOT NULL''')
             if name == 'height_m':
                 rules.append('"depth_m" IS NULL OR "height_m" IS NULL')
             if name == 'end_utc':

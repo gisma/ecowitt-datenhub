@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ecowitt_hub.formular import FormularError, create, empty, schema, validate, web_html
+from ecowitt_hub.formular import FormularError, create, empty, schema, timestamp, validate, web_html
 
 
 def synthetic_installation():
@@ -32,6 +32,44 @@ def synthetic_installation():
 
 
 class FormularTests(unittest.TestCase):
+    def test_calendar_days_preserve_precision_and_use_german_day_boundaries(self):
+        value = synthetic_installation()
+        value['hubs'][0]['installed_utc'] = '2026-01-01'
+        for rows in value['deployments'].values():
+            for row in rows:
+                row['start_utc'] = '2026-01-01'
+        old = value['deployments']['soil'][0]
+        old['end_utc'] = '2026-07-01'
+        moved = copy.deepcopy(old)
+        moved.update(deployment_id='SYNTHETISCH-TAGGENAU', start_utc='2026-07-01', end_utc='')
+        value['deployments']['soil'].append(moved)
+        self.assertEqual(validate(value)['deployments']['soil'][-1]['start_utc'], '2026-07-01')
+        self.assertEqual(timestamp('2026-01-01'), timestamp('2026-01-01T00:00:00+01:00'))
+        self.assertEqual(timestamp('2026-07-01'), timestamp('2026-07-01T00:00:00+02:00'))
+        self.assertEqual((timestamp('2026-03-30').timestamp() - timestamp('2026-03-29').timestamp()) / 3600, 23)
+        self.assertEqual((timestamp('2026-10-26').timestamp() - timestamp('2026-10-25').timestamp()) / 3600, 25)
+        moved['start_utc'] = '2026-02-30'
+        with self.assertRaises(FormularError):
+            validate(value)
+
+    def test_qgis_calendar_midnight_serialization_is_kept_as_a_day(self):
+        value = synthetic_installation()
+        value['hubs'][0]['installed_utc'] = '2026-01-01T00:00:00'
+        result = validate(value)
+        self.assertEqual(result['hubs'][0]['installed_utc'], '2026-01-01')
+        # Existing exact timestamps must not be rounded during import.
+        self.assertEqual(result['deployments']['soil'][0]['start_utc'], '2026-01-01T00:00:00Z')
+
+    def test_froggit_labels_stay_distinct_and_cable_and_soil_probes_are_listed(self):
+        groups = {g['id']: g for g in schema()['groups']}
+        self.assertIn('DP50', groups['thermo_hygro']['model_choices'])
+        self.assertIn('DP30', groups['thermo_hygro']['model_choices'])
+        self.assertIn('DP100', groups['soil']['model_choices'])
+        self.assertTrue({'DP35', 'DP150'} <= set(groups['temperature']['model_choices']))
+        value = synthetic_installation()
+        value['deployments']['soil'][0]['model'] = 'DP100'
+        self.assertEqual(validate(value)['deployments']['soil'][0]['model'], 'DP100')
+
     def test_all_documented_groups_at_full_capacity_and_independent_positions(self):
         value = validate(synthetic_installation())
         self.assertEqual(len(value['deployments']), 18)

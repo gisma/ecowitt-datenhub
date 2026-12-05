@@ -36,6 +36,11 @@
     {
       "title": "Ecowitt · Empfänger und Gateways",
       "url": "https://github.com/Ecowitt/ha-ecowitt-iot"
+    },
+    {
+      "title": "Froggit · DP3000 und DP-Sensorgruppen",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf",
+      "checked": "2026-12-05"
     }
   ],
   "groups": [
@@ -53,7 +58,11 @@
         "WS90",
         "WS80",
         "WS69",
-        "WN67"
+        "WN67",
+        "DP40",
+        "DP1000",
+        "DP1100",
+        "DP1100 PRO"
       ],
       "label_en": "Outdoor Climate",
       "quantities_en": "Outdoor temperature, outdoor humidity"
@@ -70,7 +79,11 @@
         "WS80",
         "WS68",
         "WS69",
-        "WN67"
+        "WN67",
+        "DP300",
+        "DP1000",
+        "DP1100",
+        "DP1100 PRO"
       ],
       "label_en": "Wind",
       "quantities_en": "Wind speed, wind direction, gusts"
@@ -100,7 +113,11 @@
         "WS90",
         "WS80",
         "WS68",
-        "WS69"
+        "WS69",
+        "DP300",
+        "DP1000",
+        "DP1100",
+        "DP1100 PRO"
       ],
       "label_en": "Light and UV",
       "quantities_en": "Solar irradiance, UV index"
@@ -116,7 +133,8 @@
         "WH40H",
         "WN20",
         "WS69",
-        "WN67"
+        "WN67",
+        "DP80"
       ],
       "label_en": "Rain · Tipping Bucket",
       "quantities_en": "Precipitation"
@@ -142,7 +160,9 @@
       "quantities": "Piezo-Niederschlag",
       "model_choices": [
         "WS85",
-        "WS90"
+        "WS90",
+        "DP1100",
+        "DP1100 PRO"
       ],
       "label_en": "Rain · Piezo",
       "quantities_en": "Piezo precipitation"
@@ -154,7 +174,8 @@
       "models": "WH57",
       "quantities": "Blitzerkennung, Entfernung, Anzahl",
       "model_choices": [
-        "WH57"
+        "WH57",
+        "DP60"
       ],
       "label_en": "Lightning",
       "quantities_en": "Lightning detection, distance, count"
@@ -182,7 +203,9 @@
         "WN31EP",
         "WH31",
         "WN30",
-        "WN36"
+        "WN36",
+        "DP50",
+        "DP30"
       ],
       "label_en": "Temperature & Humidity",
       "quantities_en": "Temperature, humidity depending on model"
@@ -196,7 +219,9 @@
       "model_choices": [
         "WN34L",
         "WN34S",
-        "WN34D"
+        "WN34D",
+        "DP35",
+        "DP150"
       ],
       "label_en": "Temperature Probes",
       "quantities_en": "Soil / water / probe temperature per deployment"
@@ -209,7 +234,8 @@
       "quantities": "PM2.5, Luftqualität",
       "model_choices": [
         "WH41",
-        "WH43"
+        "WH43",
+        "DP200"
       ],
       "label_en": "Particulate Matter",
       "quantities_en": "PM2.5, air quality"
@@ -223,7 +249,8 @@
       "model_choices": [
         "WH45",
         "WH46",
-        "WH46D"
+        "WH46D",
+        "DP250"
       ],
       "label_en": "CO₂ & Air Quality",
       "quantities_en": "CO₂, particle fractions per model, temperature, humidity"
@@ -238,7 +265,8 @@
         "WH51",
         "WH51L",
         "WH52",
-        "WN51"
+        "WN51",
+        "DP100"
       ],
       "label_en": "Soil",
       "quantities_en": "Soil moisture; WH52 also temperature and electrical conductivity"
@@ -250,7 +278,8 @@
       "models": "WN35",
       "quantities": "Blattnässe",
       "model_choices": [
-        "WN35"
+        "WN35",
+        "DP10"
       ],
       "label_en": "Leaf Wetness",
       "quantities_en": "Leaf wetness"
@@ -262,7 +291,8 @@
       "models": "WH55",
       "quantities": "Wassererkennung",
       "model_choices": [
-        "WH55"
+        "WH55",
+        "DP70"
       ],
       "label_en": "Leak Detection",
       "quantities_en": "Water leak detection"
@@ -407,14 +437,15 @@
     },
     {
       "name": "installed_utc",
-      "label": "Aufgestellt seit",
+      "label": "Aufstelltag",
       "type": "timestamp",
       "required": true,
       "section": "Hubstandort",
-      "help": "Datum und Uhrzeit der Aufstellung mit Sekunden und Zeitzone, zum Beispiel im Format JJJJ-MM-TTThh:mm:ss+01:00 für deutsche Winterzeit.",
-      "label_en": "Installed Since",
+      "help": "Tag der Aufstellung im Kalender auswählen. Keine Uhrzeit erforderlich.",
+      "label_en": "Installation date",
       "section_en": "Hub Location",
-      "help_en": "Installation date and time with seconds and timezone, e.g. YYYY-MM-DDThh:mm:ss+01:00 or Z."
+      "help_en": "Select the installation day in the calendar. No time required.",
+      "input": "date"
     },
     {
       "name": "photo",
@@ -718,24 +749,26 @@
     },
     {
       "name": "start_utc",
-      "label": "Gültig ab",
+      "label": "Beginn des Einsatzes",
       "type": "timestamp",
       "required": true,
       "section": "Einsatzzeit",
-      "help": "Tatsächlicher Einsatzbeginn mit Sekunden und Zeitzone im Format JJJJ-MM-TTThh:mm:ssZ oder mit UTC-Versatz.",
-      "label_en": "Valid From",
+      "help": "Aufstell- oder Wechseltag auswählen.",
+      "label_en": "Deployment start date",
       "section_en": "Deployment Period",
-      "help_en": "Actual deployment start with seconds and timezone: YYYY-MM-DDThh:mm:ssZ or with UTC offset."
+      "help_en": "Select the installation or change date.",
+      "input": "date"
     },
     {
       "name": "end_utc",
-      "label": "Gültig bis (exklusiv)",
+      "label": "Abgebaut / ersetzt am",
       "type": "timestamp",
       "section": "Einsatzzeit",
-      "help": "Erster Zeitpunkt, zu dem dieser Einsatz nicht mehr galt. Datum und Uhrzeit mit Sekunden und Zeitzone angeben. Bei laufendem Einsatz leer lassen.",
-      "label_en": "Valid Until (exclusive)",
+      "help": "Leer lassen, solange der Sensor dort steht. Bei einem Wechsel den Tag auswählen; ab diesem Tag gilt der neue Einsatz.",
+      "label_en": "Removed or replaced on",
       "section_en": "Deployment Period",
-      "help_en": "First timestamp when this deployment was no longer active (seconds + timezone). Leave blank if ongoing."
+      "help_en": "Leave blank while the sensor remains in place. Select the change date; the new deployment starts on that day.",
+      "input": "date"
     },
     {
       "name": "observer",
@@ -923,7 +956,15 @@
     "WS3910",
     "HP2550",
     "HP2560",
-    "HP3500"
+    "HP3500",
+    "DP1500",
+    "DP1500 PRO",
+    "DP2000",
+    "DP3000",
+    "WH5000",
+    "HP1000SE PRO",
+    "HP2000",
+    "DL5000"
   ],
   "model_references": {
     "AC1100": {
@@ -1254,8 +1295,157 @@
     "WS90P": {
       "title": "Ecowitt · Kompatibilitätsübersicht für diese Sensorvarianten",
       "url": "https://www.ecowitt.com/main/product/336?series_name=GW3000"
+    },
+    "DP40": {
+      "title": "Froggit · Außentemperatur und Luftfeuchte",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=44",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP50": {
+      "title": "Froggit · Mehrkanal-Temperatur und Luftfeuchte",
+      "url": "https://www.froggit.de/dp50-wh31a-mehrkanal-thermo-hygrometer-funksensor.html",
+      "brand": "Froggit",
+      "checked": "2026-12-05",
+      "related_models": [
+        "WH31A"
+      ],
+      "equivalence_evidence": "Froggit benennt das Produkt ausdrücklich DP50 / WH31A."
+    },
+    "DP30": {
+      "title": "Froggit · Pooltemperatur; gemeinsame Kanalgruppe mit DP50",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=44",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP35": {
+      "title": "Froggit · Temperatur mit Kabelsonde",
+      "url": "https://www.froggit.de/dp35-wassertemperatur-funksensor.html",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP150": {
+      "title": "Froggit · Bodentemperatur mit Einstechsonde",
+      "url": "https://www.froggit.de/dp150-bodentemperatur-funksensor.html",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP100": {
+      "title": "Froggit · Bodenfeuchte",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=44",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP200": {
+      "title": "Froggit · Feinstaub PM2.5",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=44",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP250": {
+      "title": "Froggit · CO₂, PM2.5/PM10, Temperatur und Luftfeuchte",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=44",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP60": {
+      "title": "Froggit · Blitzerkennung",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=44",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP70": {
+      "title": "Froggit · Wasserleck",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=44",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP10": {
+      "title": "Froggit · Blattnässe",
+      "url": "https://www.froggit.de/dp10-blattfeuchte-funksensor.html",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP80": {
+      "title": "Froggit · Kippwaagenregen",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=44",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP300": {
+      "title": "Froggit · Wind, Licht und UV",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=44",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP1500": {
+      "title": "Froggit · DP1500",
+      "url": "https://www.froggit.de/media/products/DP1500_BDA_EN.pdf",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP1500 PRO": {
+      "title": "Froggit · DP1500 PRO",
+      "url": "https://www.froggit.de/raumklima-und-luftqualitaet-ip-wettersysteme/",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP2000": {
+      "title": "Froggit · DP2000",
+      "url": "https://www.froggit.de/raumklima-und-luftqualitaet-ip-wettersysteme/",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP3000": {
+      "title": "Froggit · DP3000",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "WH5000": {
+      "title": "Froggit · WH5000",
+      "url": "https://www.froggit.de/media/products/WH5000_Manual%28DE%2CEN%29.pdf",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "HP1000SE PRO": {
+      "title": "Froggit · HP1000SE PRO",
+      "url": "https://www.froggit.de/media/products/HP1000SE_PRO_Ultrasonic_Manual%28DE%2CEN%29_V-2022.pdf",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "HP2000": {
+      "title": "Froggit · HP2000",
+      "url": "https://www.froggit.de/raumklima-und-luftqualitaet-ip-wettersysteme/",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DL5000": {
+      "title": "Froggit · DL5000",
+      "url": "https://www.froggit.de/raumklima-und-luftqualitaet-ip-wettersysteme/",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP1000": {
+      "title": "Froggit · DP1000 Sensorarray",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=43",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP1100": {
+      "title": "Froggit · DP1100 Sensorarray",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=43",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
+    },
+    "DP1100 PRO": {
+      "title": "Froggit · DP1100 PRO Sensorarray",
+      "url": "https://www.froggit.de/media/products/DP3000_Gateway_BDA%28DE%29.pdf#page=43",
+      "brand": "Froggit",
+      "checked": "2026-12-05"
     }
   },
   "title_en": "Ecowitt Installation",
-  "capacity_reference_en": "Shared form for Ecowitt gateways. The group catalog shows GW3000 upper limits; GW1000 is limited to 8 soil moisture channels. Model and firmware determine actually supported sensors."
+  "capacity_reference_en": "Shared form for Ecowitt gateways. The group catalog shows GW3000 upper limits; GW1000 is limited to 8 soil moisture channels. Model and firmware determine actually supported sensors.",
+  "date_timezone": "Europe/Berlin"
 }

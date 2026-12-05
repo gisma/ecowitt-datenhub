@@ -10,6 +10,8 @@ Im [Online-Webformular](https://gisma.github.io/ecowitt-datenhub/) kannst du ein
 
 Für die Übernahme ins Archiv verwende den vollständigen Stand der Station als JSON oder GeoPackage. `sync-field` (`feld-sichern`) benötigt referenzierte Fotos an denselben relativen Pfaden und ersetzt die gespeicherte `installation.json` atomar. Nimm deshalb die bisherigen Einsätze in die Aufnahme auf, wenn sie im aktuellen Stand enthalten sein sollen. Git speichert Fotopfade und SHA-256-Prüfsummen. `rclone` kann Originaldatei und Fotos separat spiegeln. [Ablauf der Feldsynchronisation](sqlite.md#feldaufnahmen-übernehmen-und-medien-via-rclone-sichern).
 
+Die [Modellliste für Ecowitt, Fine Offset und Froggit](sensormodelle.md) enthält die recherchierten Beschriftungen und Herstellerbelege.
+
 ## Formularbereiche und Kapazitäten
 
 Nach **Hub-Installation** folgen die Tabs der Sensorgruppen und **Messgrößen und Cloud**. Das QField-Hubformular zeigt die Gruppen als Beziehungstabs; jeder Eintrag öffnet das zugehörige Sensorformular. Ein Sensorformular hat zusätzlich eine Beziehung zu seinen Messgrößen.
@@ -83,7 +85,7 @@ Bei Nutzung von QFieldSync oder QFieldCloud dessen Paket-/Synchronisationsablauf
 1. Den Punktlayer **Hub-Installationen** aktivieren und in den Erfassungsmodus wechseln.
 2. Den tatsächlichen Hubstandort mit GNSS oder auf der Karte erfassen und die Punktposition bestätigen.
 3. Die erzeugte Installations-ID beibehalten; Name, tatsächliches Modell, Firmware und Aufstellort eintragen. Kompatibilitätsprüfung zunächst **Noch zu prüfen** lassen, solange sie nicht belegt ist.
-4. Aufstellzeit mit Sekunden und Zeitzone eintragen. `JJJJ-MM-TTThh:mm:ssZ` ist das UTC-Format; alternativ ist ein ausdrücklich angegebener UTC-Versatz möglich. Die Geräteuhr ersetzt keine Kenntnis des tatsächlichen Aufstellzeitpunkts.
+4. Den **Aufstelltag** im Kalender auswählen. Eine Uhrzeit oder Zeitzone muss nicht eingetragen werden. Bei einem Wechsel den Wechseltag verwenden; ein laufender Einsatz hat kein Enddatum.
 5. Falls bekannt, die bestätigte Stations-ID aus `config/stations.json` vermerken. Keine API-Schlüssel eintragen. Foto aufnehmen und speichern.
 6. Aufnahme bestätigen. Für dieses Projekt nur diesen einen Hub anlegen.
 

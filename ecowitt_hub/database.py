@@ -131,7 +131,7 @@ def response_units(data):
 
 
 def add_field_data(db, root):
-    from .formular import validate
+    from .formular import validate, timestamp as field_timestamp
     for path in sorted((root / 'field').glob('*/installation.json')):
         value = validate(json.loads(path.read_bytes()))
         station = path.parent.name
@@ -145,7 +145,7 @@ def add_field_data(db, root):
                 db.execute('INSERT INTO deployments VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
                     station, row['deployment_id'], row['hub_id'], row['sensor_id'], group, row['channel'],
                     row['site_id'], row['longitude'], row['latitude'], row['height_m'], row['depth_m'],
-                    iso(timestamp(row['start_utc'])), iso(timestamp(row['end_utc'])) if row['end_utc'] else None,
+                    iso(field_timestamp(row['start_utc'])), iso(field_timestamp(row['end_utc'])) if row['end_utc'] else None,
                     int(row['use_status'] == 'aktiv' and row['assignment_status'] == 'bestaetigt'), encoded(row), sha))
         for row in value['mappings']:
             db.execute('INSERT INTO mappings VALUES(?,?,?,?,?,?,?,?)', (
