@@ -143,6 +143,41 @@ class DatabaseTests(unittest.TestCase):
         })
         self.assertFalse(any(p.suffix.lower() in ('.jpg','.png') for p in restored.rglob('*')))
 
+    def test_failed_field_replacement_preserves_existing_record(self):
+        value = self.add_installation()
+        target = self.root / 'field/synthetisch/installation.json'
+        before = target.read_bytes()
+        original = self.folder / 'installation.json'
+        value['hubs'][0]['notes'] = 'Synthetische Änderung'
+        write_json(original, value)
+
+        replace = Path.replace
+
+        def fail_installing_record(path, destination):
+            if destination in (target, target.parent):
+                raise OSError('Simulated archive write failure')
+            return replace(path, destination)
+
+        with patch.object(Path, 'replace', fail_installing_record), self.assertRaises(OSError):
+            database.sync_field(original, self.root)
+
+        self.assertEqual(target.read_bytes(), before)
+        self.assertEqual(list(target.parent.parent.iterdir()), [target.parent])
+
+    def test_field_replacement_keeps_legacy_attachments_for_manual_migration(self):
+        self.add_installation()
+        target = self.root / 'field/synthetisch/installation.json'
+        before = target.read_bytes()
+        attachment = target.parent / 'original' / 'SYNTHETISCH.jpg'
+        attachment.parent.mkdir()
+        attachment.write_bytes(b'SYNTHETIC-LEGACY-PHOTO')
+
+        with self.assertRaisesRegex(HubError, 'existing files outside the archive'):
+            database.sync_field(self.folder / 'installation.json', self.root)
+
+        self.assertEqual(target.read_bytes(), before)
+        self.assertEqual(attachment.read_bytes(), b'SYNTHETIC-LEGACY-PHOTO')
+
     def test_sync_field_works_with_and_without_rclone(self):
         from ecowitt_hub.__main__ import main as hub_main
         value=synthetic_installation();value['hubs'][0]['hub_station_id']='synthetisch'

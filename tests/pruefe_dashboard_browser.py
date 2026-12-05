@@ -1,7 +1,7 @@
 """Lokale Browserprüfung ausschließlich mit ausdrücklich synthetischen Messreihen.
 
-Aufruf in einer Umgebung mit SQLCipher und installiertem Chrome:
-python tests/pruefe_dashboard_browser.py
+Aufruf mit installiertem Chrome oder Chromium:
+python3 tests/pruefe_dashboard_browser.py
 Es werden keine echten Stationen, Zugangsdaten oder Netzabfragen verwendet.
 """
 from pathlib import Path

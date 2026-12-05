@@ -293,18 +293,27 @@ def _prepare_field_record(installation):
 
 def _write_field_json(root, station, value, *, replace=False):
     target = root / 'field' / station
-    if target.exists() and not replace:
+    record = target / 'installation.json'
+    if target.parent.is_symlink() or target.is_symlink():
+        raise HubError('Symbolic links are not permitted in the field archive.')
+    exists = target.exists()
+    if exists and not replace:
         raise HubError('Field record already exists for this station. Merge deployment history before replacing or use sync-field.')
+    if exists and (not target.is_dir() or any(
+        path != record or path.is_symlink() or not path.is_file() for path in target.iterdir()
+    )):
+        raise HubError('Field record directory contains unexpected files. Back up existing files outside the archive before replacing the record.')
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.field-import-', dir=target.parent) as td:
         staged = Path(td) / station
         staged.mkdir(mode=0o700)
-        (staged / 'installation.json').write_text(encoded(value) + '\n', encoding='utf-8')
-        if target.exists():
-            backup = Path(td) / 'previous'
-            target.replace(backup)
-        staged.replace(target)
-    return target / 'installation.json'
+        staged_record = staged / record.name
+        staged_record.write_text(encoded(value) + '\n', encoding='utf-8')
+        if exists:
+            staged_record.replace(record)
+        else:
+            staged.replace(target)
+    return record
 
 
 def import_field(installation, root, *, replace=False):

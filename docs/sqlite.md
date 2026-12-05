@@ -100,7 +100,7 @@ python -m ecowitt_hub.database sync-field --installation /PRIVAT/installation.js
 1. **Lokale Git-Metadaten:** Prüft `.json` oder `.gpkg` (Schema v3), berechnet die SHA-256-Prüfsummen der Originaldatei und aller referenzierten Fotos und aktualisiert `data/field/<station_id>/installation.json` (fotofrei für Git).
 2. **Medien-Backup (`rclone`):** Ist `rclone` installiert und das Ziel-Remote (Standard `gdrive:ecowitt-datenhub-backup`) konfiguriert, synchronisiert der Befehl die Originalaufnahme (`original/…`), `installation.json` und sämtliche referenzierten Fotos nach `<remote>/field/<station_id>/`. Ist `rclone` nicht eingerichtet, bleibt die lokale Metadatenaktualisierung erfolgreich und gibt einen klaren Hinweis aus.
 
-Für den reinen erstmaligen Metadatenimport ohne Überschreiben eines vorhandenen Stands steht weiterhin `import-field` (Alias `feldaufnahme`) bereit.
+Für den reinen erstmaligen Metadatenimport ohne Überschreiben eines vorhandenen Stands steht weiterhin `import-field` (Alias `feldaufnahme`) bereit. Enthält ein älterer Stationsordner noch Originale, Fotos oder andere Dateien, bricht `sync-field` vor der Aktualisierung ab. Diese Dateien zuerst außerhalb des Git-Datenarchivs sichern und aus dem Stationsordner verschieben.
 
 ### Einmalige `rclone`-Einrichtung für Google Drive
 
