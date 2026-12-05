@@ -30,7 +30,7 @@ Die Tagestabellen sind abgeleitete Dateien. Sie enthalten eine Zeile pro Zeitpun
 
 `received` bedeutet, dass ein endlicher Zahlenwert empfangen wurde. Es ist kein Urteil über Gerätegenauigkeit, plausible Wetterwerte oder wissenschaftliche Nutzbarkeit. Fehlende Werte werden nicht zu null. Werte unterschiedlicher Auflösung werden nicht stillschweigend zusammengelegt.
 
-Der Abruf fordert metrische Einheiten an: °C, hPa, m/s und mm. Die tatsächliche Einheitenkennung der Antwort bleibt erhalten und ist beim ersten Live-Abruf zu prüfen. Für eine fachliche Auswertung wird der benannte Kanal zusätzlich einer Messgröße, Einheit, Sensor-ID, Höhe/Tiefe und einem gültigen Standortzeitraum zugeordnet.
+Der Abruf fordert metrische Einheiten an, darunter °C, hPa, m/s und mm. Die Einheitenkennung der tatsächlichen Antwort bleibt erhalten. Für eine fachliche Auswertung wird der benannte Kanal zusätzlich einer Messgröße, Einheit, Sensor-ID, Höhe/Tiefe und einem gültigen Standortzeitraum zugeordnet.
 
 ## Arbeitsbestand und freigegebene Datenstände
 
@@ -42,7 +42,7 @@ Die neue Freigabe erstellt eine öffentliche SQLite-Datenbank aus erlaubten Mess
 
 Erneute Antworten bleiben zusätzlich archiviert. Für dieselbe Kombination aus Zeitpunkt, Kanal und Auflösung zeigt die Tabelle den zuletzt empfangenen Wert. Der frühere Wert und seine Herkunft bleiben in den Originalantworten erhalten. Ein bereits heruntergeladener Release-Stand ändert sich dadurch nicht.
 
-Die API-Zeitgrenzen sind inklusive. Der Hub verwendet intern halboffene Zeiträume `[Beginn, Ende)`. Die Anfragen umfassen höchstens einen Tag bei `5min`, sieben Tage bei `30min`, 28 Tage bei `4hour` oder 365 Tage bei `1day`. Jahresgrenzen werden zusätzlich getrennt, damit Originale und Tabellen in den passenden Jahrespaketen bleiben. Der letzte angefragte Sekundenzeitpunkt liegt eine Sekunde vor dem internen Ende. Die normalisierte Tabelle filtert zusätzlich auf das verlangte Intervall. Ob die Live-API die ISO8601-UTC-Anfrage exakt wie dokumentiert verarbeitet, muss beim ersten Abruf bestätigt werden.
+Die API-Zeitgrenzen sind inklusive. Der Hub verwendet intern halboffene Zeiträume `[Beginn, Ende)`. Die Anfragen umfassen höchstens einen Tag bei `5min`, sieben Tage bei `30min`, 28 Tage bei `4hour` oder 365 Tage bei `1day`. Jahresgrenzen werden zusätzlich getrennt, damit Originale und Tabellen in den passenden Jahrespaketen bleiben. Der letzte angefragte Sekundenzeitpunkt liegt eine Sekunde vor dem internen Ende. Die normalisierte Tabelle filtert zusätzlich auf das verlangte Intervall. Der produktive Abruf ist dokumentiert. Die Prüfung einzelner Zeitgrenzen mit kontrollierten Eingaben verwendet synthetische Antworten. [Prüfstand](pruefstand.md).
 
 Laut Ecowitt sind `5min`-Daten 90 Tage, `30min`-Daten 365 Tage, `4hour`-Daten 730 Tage und `1day`-Daten 1460 Tage verfügbar. Der Erstabruf schöpft alle vier Reihen separat aus. Folgeläufe ergänzen fehlende erfolgreich archivierte Zeiträume und prüfen den letzten Tag am bisherigen Anschluss erneut. Bereits gesicherte Daten bleiben unabhängig von der Cloud-Aufbewahrung erhalten. Explizite Nachabrufe mit `--von` und `--bis` verwenden ohne `--cycle` die Auflösung `5min` und lehnen dafür zu alte Zeiträume ab. [Ecowitt: Historische Daten](https://doctest.ecowitt.net/device-data-api/getting-device-history-data).
 

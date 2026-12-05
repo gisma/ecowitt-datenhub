@@ -21,7 +21,7 @@ Die vom Betreiber freigegebenen Stationen stehen in [config/freigabe.json](../co
 
 Für jede gilt `series: "outdoor_measurements"`. Das veröffentlicht vorhandene Reihen aus dem dokumentierten Messgrößenkatalog: Außenklima, Temperatur-/Feuchtekanäle, Bodenfeuchte, Bodentemperatur/Leitfähigkeit, Blattnässe, Niederschlag, Wind, Luftdruck, Strahlung und weitere dort ausdrücklich aufgeführte Messgrößen. Eine Messreihe wird nur angelegt, wenn sie im Archiv tatsächlich existiert.
 
-**Ausgeschlossen:** `indoor`, `indoor_co2`, Batterie, Funk-/Betriebsdiagnose, AD-Rohwerte, Kameramedien, abgeleitete Komfortwerte wie „gefühlt“, unbekannte Zusatzfelder und nicht ausdrücklich aufgenommene Gruppen. Genaue Sensorpositionen, Gerätekennungen, Aufklebercodes, Funk-IDs, Fotos, Namen und Feldnotizen werden nicht veröffentlicht; sie bleiben im privaten Datenrepository.
+Der Messgrößenkatalog schließt `indoor`, `indoor_co2`, Batterie, Funk- und Betriebsdiagnose, AD-Rohwerte, Kameramedien, Komfortwerte wie „gefühlt“ und unbekannte Zusatzfelder aus. Die aktuelle Freigabe enthält keine Einsatzmetadaten oder genauen Sensorpositionen. Die Metadatenfreigabe erlaubt nur die unten aufgeführten Schlüssel. Gerätekennungen, Funk-IDs, Feldnotizen und Fotoverweise gehören zur privaten Feldaufnahme. Die Fotodateien werden außerhalb des Git-Datenarchivs aufbewahrt.
 
 ### Einzelne Sensoren oder Kanäle ausschließen (`exclude_fields`)
 
@@ -71,7 +71,7 @@ Einsatzmetadaten können je expliziter Reihe über `metadata` freigegeben werden
 2. Den bestehenden Klartext-Arbeitsbestand unter `data/` prüfen (oder beim ersten Lauf einmalig initialisieren).
 3. Mit der inkrementellen Planung direkt nach `data/` abrufen. Unveränderte API-Antworten, Herkunft und stationsweise Tabellen bleiben erhalten.
 4. Neue Dateien unter `data/` auf Zulässigkeit, Byte-Erhaltung (`.gitattributes`) und Unveränderlichkeit bestehender `/raw/`-Originale prüfen, committen und ohne erzwungenen Push sichern.
-5. Für die Veröffentlichung den öffentlichen Auszug direkt über `public_archive.archive_source()` aus `data/` als frische SQLite-Datei bauen, ohne private Rohantworten oder Feldmetadaten zu kopieren.
+5. Für die Veröffentlichung über `public_archive.archive_source()` die freigegebenen Stationstabellen aus `data/` lesen. Der Export liest die zugehörigen Rohantworten zur Ermittlung der Einheit und übernimmt nur ausdrücklich freigegebene Einsatzmetadaten in die neue SQLite-Datei.
 
 ## Lokale SQLite-Vollbestandsdatenbank und Wiederherstellung
 
@@ -87,7 +87,7 @@ Die bisherigen deutschen Unterbefehle und Schalter (`sichern`, `pruefen`, `wiede
 
 ## Feldaufnahmen übernehmen und Medien via `rclone` sichern
 
-Um das private Git-Datenrepository über 5 Jahre schlank zu halten, speichert Git unter `data/field/<station_id>/` ausschließlich die geprüfte Textdatei `installation.json` (einschließlich Dateinamen und SHA-256-Prüfsummen aller referenzierten Fotos unter `provenance`). Binäre Bilddateien (`fotos/`) und `.gpkg`-Dateien werden in `data/` durch `check_files` ausdrücklich abgewiesen.
+Unter `data/field/<station_id>/` speichert das private Git-Datenrepository ausschließlich die geprüfte Textdatei `installation.json`. `provenance` enthält den Dateinamen und die SHA-256-Prüfsumme der Originalaufnahme sowie die relativen Pfade und Prüfsummen der referenzierten Fotos. `check_files` weist weitere Dateien im Stationsordner sowie Bilddateien mit den gesperrten Endungen im gesamten Archiv ab.
 
 Mit dem Ein-Befehl-Workflow `sync-field` (deutscher Alias: `feld-sichern`) werden Metadaten und Mediensicherung gemeinsam ausgeführt:
 
@@ -97,16 +97,17 @@ python -m ecowitt_hub sync-field --installation /PRIVAT/feldaufnahme.gpkg --data
 python -m ecowitt_hub.database sync-field --installation /PRIVAT/installation.json --data /PRIVAT/DATENREPO/data --rclone-remote gdrive:ecowitt-datenhub-backup
 ```
 
-1. **Lokale Git-Metadaten:** Prüft `.json` oder `.gpkg` (Schema v3), berechnet die SHA-256-Prüfsummen der Originaldatei und aller referenzierten Fotos und aktualisiert `data/field/<station_id>/installation.json` (fotofrei für Git).
-2. **Medien-Backup (`rclone`):** Ist `rclone` installiert und das Ziel-Remote (Standard `gdrive:ecowitt-datenhub-backup`) konfiguriert, synchronisiert der Befehl die Originalaufnahme (`original/…`), `installation.json` und sämtliche referenzierten Fotos nach `<remote>/field/<station_id>/`. Ist `rclone` nicht eingerichtet, bleibt die lokale Metadatenaktualisierung erfolgreich und gibt einen klaren Hinweis aus.
+1. Der Befehl prüft die `.json`- oder `.gpkg`-Aufnahme und benötigt die referenzierten Fotodateien an ihren relativen Pfaden. Er berechnet die Prüfsummen und ersetzt eine vorhandene `installation.json` atomar. Schlägt das Ersetzen fehl, bleibt die vorherige Datei erhalten.
+2. Ist `rclone` installiert und das Remote konfiguriert, spiegelt der Befehl anschließend Originalaufnahme (`original/…`), normalisierte `installation.json` und referenzierte Fotos nach `<remote>/field/<station_id>/`. Standardziel ist `gdrive:ecowitt-datenhub-backup`. Bei fehlendem `rclone` oder Remote wird der Medienspiegel übersprungen. Schlägt der Remote-Transfer fehl, meldet der Befehl einen Fehler. Die zuvor geschriebene lokale JSON-Datei bleibt erhalten.
+3. Die lokale Änderung kann anschließend über die übliche Git-Sicherung übernommen werden. `sync-field` erstellt selbst keinen Commit und keinen Push.
 
-Für den reinen erstmaligen Metadatenimport ohne Überschreiben eines vorhandenen Stands steht weiterhin `import-field` (Alias `feldaufnahme`) bereit. Enthält ein älterer Stationsordner noch Originale, Fotos oder andere Dateien, bricht `sync-field` vor der Aktualisierung ab. Diese Dateien zuerst außerhalb des Git-Datenarchivs sichern und aus dem Stationsordner verschieben.
+Für die erstmalige Übernahme steht `import-field` (Alias `feldaufnahme`) bereit. `sync-field` ersetzt den gespeicherten Stand der Station vollständig. Soll die Einsatzgeschichte erhalten bleiben, muss die zu importierende Aufnahme die bisherigen Einsätze enthalten. Enthält ein älterer Stationsordner noch Originale, Fotos oder andere Dateien, bricht `sync-field` vor der Aktualisierung ab. Solche Dateien zuerst außerhalb des Git-Datenarchivs sichern und aus dem Stationsordner verschieben.
 
 ### Einmalige `rclone`-Einrichtung für Google Drive
 
-1. In der Google Cloud Console eine eigene OAuth-Client-ID für die Google Drive API anlegen und den **OAuth-Zustimmungsbildschirm (OAuth consent screen) auf „In production“** stellen — im Modus „Testing“ verfallen Google-Refresh-Tokens sonst automatisch nach 7 Tagen.
-2. Lokal `rclone config` ausführen und ein Remote namens `gdrive` (`type = drive`) einrichten.
-3. Für das automatische Backup in GitHub Actions (`abrufen.yml`) das erzeugte Token-JSON (`rclone config dump`) als Repository-Secret `RCLONE_CONFIG_GDRIVE_TOKEN` hinterlegen (niemals ins Repo committen). Ist das Secret leer, überspringt der Workflow den `rclone`-Schritt sauber.
+1. Für den lokalen Feldabgleich `rclone config` ausführen und ein Drive-Remote einrichten. Der Standardname ist `gdrive`. Für ein anderes Ziel gibt es `--rclone-remote`.
+2. Für den zusätzlichen Arbeitsbestandsspiegel in GitHub Actions ausschließlich den Wert `token` aus der lokalen `gdrive`-Konfiguration als `RCLONE_CONFIG_GDRIVE_TOKEN` hinterlegen. Der Workflow setzt Typ und Drive-Bereich, übergibt aber keine eigene OAuth-Client-ID und kein eigenes OAuth-Client-Secret. Für den Workflow in seiner aktuellen Form beim Einrichten des Remotes die Standardanmeldedaten von `rclone` verwenden. [Google-Drive-Konfiguration in rclone](https://rclone.org/drive/).
+3. Der GitHub-Workflow spiegelt nach erfolgreicher Git-Sicherung `data/` nach `gdrive:ecowitt-datenhub-backup/data`. Lokaler Feldabgleich und Workflow verwenden `rclone sync`. Der Befehl kann Dateien am Ziel entfernen, wenn sie in der Quelle fehlen. Für ältere Stände einen getrennten Aufbewahrungsort verwenden. [Verhalten von `rclone sync`](https://rclone.org/commands/rclone_sync/).
 
 ## Datenformat und Grenzen
 

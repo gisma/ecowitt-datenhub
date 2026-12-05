@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "Ecowitt Data Hub: Provenance-Preserving Archiving, Selective Publication, and Time-Dependent Sensor Metadata for Weather Networks"
+message: "If you use this software in your research or teaching, please cite it as below."
+type: software
+authors:
+  - family-names: "Reudenbach"
+    given-names: "Christoph"
+    affiliation: "Philipps-Universität Marburg, Department of Geography"
+repository-code: "https://github.com/gisma/ecowitt-datenhub"
+url: "https://gisma.github.io/ecowitt-datenhub/"
+license: MIT
+version: "0.3.0"
+keywords:
+  - ecowitt
+  - environmental-monitoring
+  - microclimate
+  - fair-data
+  - qfield
+  - sqlite
+  - citizen-science

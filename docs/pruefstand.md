@@ -1,25 +1,45 @@
-# Prüfstand · 04.12.2026
+# Prüfstand · 05.12.2026
 
-## Architekturvereinfachung (Klartext-Privatarchiv, `exclude_fields`, QField v3, Englisch + i18n)
+## Gemergte Fassung und produktiver Betrieb
 
-Die SQLCipher-Verschlüsselung, Binärstückelung (`vault_store.py`), Stichtagslogik (`15.12.2026`) und die Zusatzabhängigkeit `verschluesselung` wurden entfernt. Das private Datenrepository speichert die stationsweisen Bestände und Feldaufnahmen direkt als Klartext unter `data/` mit Byte-Erhaltung (`.gitattributes`). Die öffentliche Freigabepolitik unterstützt zusätzlich `"exclude_fields"` (exakte API-Feldnamen sowie `gruppe.*`-Präfixe) in `publication.py` und `public_archive.py`. `templates/qfield/` wurde mit PyQGIS/GDAL auf Schema Version 3 (mit Scan- und Zuordnungsfeldern) aus `ecowitt_hub/formular_schema.json` neu erzeugt. Die Python-Codebasis und primäre CLI-Befehle sind auf Englisch mit rückwärtskompatiblen deutschen Aliasen; Dashboard, Webformular, QField-Projekterzeugung und interaktives CLI-Menü unterstützen `DE | EN` (im Dashboard zusätzlich umschaltbare Anzeige `UTC` / Lokalzeit bei striktem UTC-Export).
+`main` enthält seit `f97a95f` die Umstellung auf das private Klartext-Git-Archiv. Das frühere SQLCipher-Format, die Binärstückelung und die Stichtagslogik sind aus dem aktiven Quellcode entfernt. Der öffentliche Auszug entsteht direkt aus den freigegebenen Stationstabellen. Feldaufnahmen verwenden Schema v3. `sync-field` ersetzt eine bestehende `installation.json` atomar und lässt vorhandene Altanhänge bei einem Abbruch erhalten. [Archiv- und Freigabeanleitung](sqlite.md) · [Feldaufnahme](qfield.md).
 
-Lokal mit ausschließlich synthetischen Prüfdaten geprüft:
-- **85 Python-Unittests** (`python3 -m unittest discover -s tests -v`), einschließlich direktem fotofreiem Klartext-Archiv (`data/field/<station_id>/installation.json` mit SHA-256-Fotoprüfsummen), expliziter Sperre binärer Bilddateien in `check_files`, `sync-field` / `feld-sichern` mit und ohne `rclone` (gemockt), Standard-SQLite-Vollbestand/Wiederherstellung, `exclude_fields`-Sperre, QField-v3-Schemasynchronität, englischen CLI-Befehlen + deutschen Aliasen und DE/EN-Menüumschaltung.
-- **PyQGIS/GDAL-Prüfung** (`tests/pruefe_qfield.py`) mit QGIS 3.34.4 (20 Tabellen, 36 Beziehungen, 18 Gruppentabs, Schema-v3-Import/-Export-Roundtrip) sowie EN-QField-Projekterzeugung.
-- **Node-Tests**: `tests/pruefe_dashboard.mjs` (inkl. DE/EN-Parität und UTC/Lokalzeit-Formatierung) und `tests/pruefe_formular_web.mjs` (inkl. DE/EN-Parität im Schema und Formular).
-- **Headless-Chrome-Browserprüfungen**: `tests/pruefe_dashboard_browser.py` (je 16 Prüfungen auf Desktop 1440×1080 und Mobil 430×932, 9 Range-Anfragen, 40.960 von 2.150.400 Bytes) sowie 567 Prüfungen im synthetischen Webformular-Browsertest bei 430×932.
-- **Template-Export**: `scripts/build-template.py` in einen temporären Ordner außerhalb des Repos mit neutralen Konfigurationen und geprüfter Schema-v3-Synchronität.
+| Nachweis | Quellstand und Ergebnis |
+|---|---|
+| Ecowitt-Zugang | `9a404d3`, lesender Abruf der Geräteliste am 05.12.2026 erfolgreich. [Zugangstest](https://github.com/gisma/ecowitt-datenhub/actions/runs/47452501040) |
+| Automatisierte Tests | `f97a95f`, alle vier Jobs auf Ubuntu und Windows mit Python 3.11 und 3.13 erfolgreich. [Tests](https://github.com/gisma/ecowitt-datenhub/actions/runs/47454968666) |
+| Produktiver Abruf und Git-Sicherung | `f97a95f`, Abrufschritt und Sicherung im privaten Datenrepository erfolgreich. Der Drive-Schritt wurde in diesem Lauf übersprungen. [Abruflauf](https://github.com/gisma/ecowitt-datenhub/actions/runs/47455451631) |
+| Produktive Veröffentlichung | `f97a95f`, Release-Erstellung und GitHub Pages erfolgreich. Der öffentliche Index `data-20261205T003708598972Z` meldet `complete` für den Abruf vom 05.12.2026 um 00:35:27 UTC. Der Anfang der zugehörigen SQLite-Datei war per HTTP-Teilabruf (`206`) erreichbar. [Veröffentlichungslauf](https://github.com/gisma/ecowitt-datenhub/actions/runs/47455546657) · [Datenrelease](https://github.com/gisma/ecowitt-datenhub/releases/tag/data-20261205T003734Z-47455546657-1) |
 
-**Weiterhin kein produktiver Nachweis:** GitHub-Actions-Läufe dieser Version, Live-Abruf gegen Ecowitt, Live-Push nach `gisma/ecowitt-data`, GitHub-Pages-Veröffentlichung und ein physischer QField-Mobilgerätetest bleiben offen.
+Der Status `complete` bezieht sich auf den Abrufbericht. Die Prüfung umfasst keine fachliche Validierung der Messwerte, vollständige Abdeckung aller Zeiträume oder Einsicht in private Rohdateien. Offen bleiben der Upload und die Wiederherstellung über Google Drive, der Test auf einem physischen QField-Mobilgerät und die Bestätigung konkreter Sensor-, Kanal- und Standortzuordnungen im Feld.
 
-## Dynamische SQLite-Abfragen
+## Lokale Prüfungen mit synthetischen Daten
+
+- **87 Python-Tests** prüfen unter anderem Originalbytes und Herkunft, getrennte Stationsbestände, Wiederaufnahme mit temporären Git-Archiven, SQLite-Aufbau und Wiederherstellung, `exclude_fields` und den Erhalt der bisherigen Feldaufnahme bei einem simulierten Schreibfehler. Die `rclone`-Aufrufe für `sync-field` wurden simuliert.
+- **Workflow-Schritte lokal** erzeugten aus einem synthetischen Archiv einen vollständigen und einen bewusst freigegebenen Teilstand. Ohne `teilstand` wurde die Veröffentlichung bei offenen Anfragen übersprungen. Die Drive-Freigabe wurde mit und ohne simuliertes Secret geprüft.
+- **PyQGIS/GDAL** prüfte 20 Tabellen, 36 Beziehungen, 18 Gruppentabs, maximale Kanalbelegung, JSON-Import und -Export, Doppelimport und relative Quellen nach einem Ordnerwechsel.
+- **JavaScript und Chrome** prüften Sprach- und Zeitanzeige, Filter, CSV-Herkunft und den Formularaustausch. Der Dashboard-Browsertest bestand mit je 16 Prüfungen bei 1440×1080 und 430×932 Pixeln. Je neun Teilabrufe übertrugen 40.960 von 2.150.400 Bytes der synthetischen SQLite-Datei. Der Webformular-Browsertest bestand mit 567 Einzelprüfungen.
+- **Vorlagenexport** mit `scripts/build-template.py` prüfte neutrale Konfigurationen und Schema v3. Die Python-Tests bestanden auch im exportierten Vorlagenordner.
+
+```bash
+python3 -m unittest discover -s tests -v
+node tests/pruefe_dashboard.mjs
+node tests/pruefe_formular_web.mjs
+python3 tests/pruefe_dashboard_browser.py
+QT_QPA_PLATFORM=offscreen /usr/bin/python3 tests/pruefe_qfield.py
+```
+
+## Historische Prüfungen vor dem Merge
+
+Die folgenden Einträge beschreiben frühere Implementierungen und damalige Einschränkungen. Der SQLCipher-Testaufbau und die damalige Stichtagsplanung gehören zum historischen Stand.
+
+### Dynamische SQLite-Abfragen
 
 Die öffentliche Oberfläche fragt eine kompakte SQLite-Datenbank per WebAssembly und HTTP-Range ab. Es gibt keine zusätzliche JSON-Kopie der Messhistorie. Numerische Verweise und eine nach Messreihe, Auflösung und Zeit sortierte Tabelle ohne zusätzlichen Rowid-/Zeitindex reduzieren die Dateigröße. Die bisherige Sicht `observations` bleibt für den Downloadclient erhalten.
 
 85 lokale Python-Tests bestehen. Der HTTP-Browsertest besteht mit je 13 Prüfungen auf Desktop und Mobil: Tag, Woche, Monat, CSV, SQLite-Download und Breite. Die ausdrücklich synthetische Prüfdatenbank enthält zusätzlich 100.000 ältere Messpunkte. Für die geprüften Abfragen wurden je 9 Range-Anfragen und 40.960 von 2.150.400 Datenbankbytes übertragen. Der gesamte Datenbestand wurde im Browser nicht heruntergeladen. Das ist noch kein produktiver Pages-Nachweis dieser neuen Version.
 
-## Öffentlichen Ablauf verschlankt
+### Öffentlichen Ablauf verschlankt
 
 Der erste produktive Veröffentlichungslauf scheiterte beim Aufbau der zusätzlichen temporären Vollkopie mit „Verschlüsselte Datenbank besteht die Integritätsprüfung nicht“. Der öffentliche Vorlaufexport liest jetzt direkt die ausgewählten Stationstabellen. Er kopiert keine API-Originale in eine verschlüsselte Zwischendatenbank. Die eigentliche vollständige Sicherung und deren Prüfungen bleiben bestehen.
 
@@ -27,7 +47,7 @@ Der Browser lädt kompakte Messreihen mit einmaliger Spaltenliste und nutzt den 
 
 Die folgenden Angaben dokumentieren den zuvor geprüften SQLite-Ausgangsstand. Für die Verschlankung bestehen insgesamt 85 lokale Python-Tests sowie je 11 Desktop-/Mobil-Browserprüfungen. Der direkte Export ist mit ausdrücklich synthetischen Beispielen ohne SQLCipher-Zugang, mit echten Nullwerten, Einheiten, Ausschluss privater Gruppen und Stichtagsgrenze geprüft.
 
-## SQLite-Ausgangsstand
+### SQLite-Ausgangsstand
 
 Die neue Datenstrecke ist lokal implementiert: SQLCipher-Vollbestand, bytegetreue Wiederherstellung, bestätigte zeitabhängige Feldzuordnungen, öffentlicher SQLite-Auszug, Dashboard und neuer Downloadclient. Die Freigabe umfasst die vier benannten Stationen mit dokumentierten Außenmessreihen. Indoor, Batterie, AD-Rohwerte, Diagnose und unbekannte Zusatzfelder fehlen im öffentlichen Export. Präzise Feldmetadaten sind nicht automatisch freigegeben.
 
@@ -39,7 +59,7 @@ Zusätzlich bestehen die JavaScript-Prüfungen für Filter, Auflösungs-/Einheit
 
 Im benachbarten Winterwald-Projekt wurden der Tabellenimport und die Anleitung an öffentliche SQLite-Auszüge angepasst. Dort bestehen 27 Python-Tests und die R-Integration mit synthetischen alten und neuen Tabellen, Einheiten, Zeitgrenzen und getrennten Herkunftsangaben.
 
-Reproduzierbar unter Linux mit SQLCipher und Node; die Browserprüfung benötigt außerdem ein vorhandenes Chrome/Chromium:
+Der damalige Testaufbau unter Linux verwendete SQLCipher, Node und für die Browserprüfung Chrome/Chromium. Diese Befehle gehören zum damaligen Quellstand.
 
 ```bash
 python -m pip install '.[verschluesselung]'
@@ -52,7 +72,7 @@ Eine aktuelle GitHub-Abfrage ausschließlich der Secret-Namen wurde mit HTTP 401
 
 **Noch kein produktiver Nachweis dieser Version:** GitHub-Actions-Lauf, neuer Archivsnapshot mit echten Daten, GitHub-Pages-Veröffentlichung, Passphrase-Wiederherstellung durch den Betreiber, tatsächliche Datenmenge/Laufzeit und SQLCipher-Bedienung unter Windows. Ein physischer QField-Test und die Einrichtung von QFieldCloud bleiben ebenfalls offen. Lokale Erfolge werden nicht als Live-Abnahme ausgegeben.
 
-## Frühere Sitzungsnachweise
+### Frühere Sitzungsnachweise
 
 Die folgenden Einträge dokumentieren vorherige Entwicklungsstände; Aussagen über damalige ZIP-Veröffentlichung und fehlende Einrichtung beschreiben nicht die neue SQLite-Datenstrecke.
 
@@ -86,7 +106,7 @@ Die lokale Umstellung trennt jetzt stündlichen Abruf und Veröffentlichung: Ein
 Die neuen Integrationstests verwenden ausschließlich synthetische Antworten und temporäre lokale Bare-Repositories. Sie prüfen Wiederaufnahme ohne Releases, getrennte Sicherungscommits, Erhalt alter Rohantworten und deaktivierter Stationen, Import einschließlich Bericht, beschädigte und unvollständige Altbestände, Zugriffsfehler, Schreibkonflikte, Ausschluss fremder Zugangskonfigurationen, unveränderte Dateibytes sowie die ausdrückliche Freigabe von Teilständen. Insgesamt bestehen jetzt 55 lokale Tests. Das ist kein produktiver GitHub- oder Ecowitt-Nachweis. Das Datenrepository, seine Actions-Variable und das zusätzliche Schreibsecret müssen für den Betrieb eingerichtet werden; vorhandene Online-Einstellungen wurden dabei nicht verändert. Ein vollständiger Lauf belegt bearbeitete Anfragen und keine garantierte Vollständigkeit des Messnetzes.
 
 
-## Feldformulare und Archivziel · 04.12.2026
+### Feldformulare und Archivziel · 04.12.2026
 
 Die Vorlage beschreibt eine Hub-Installation mit 18 Sensorgruppen, eigenen Sensorpositionen und zeitabhängigen Kanalbelegungen. Die dokumentierte GW3000-Kapazitätsreferenz ist kein Nachweis für eine tatsächlich installierte Ausstattung oder andere Empfängermodelle. Kombisensoren können mehrere Gruppen mit derselben physischen Kennung bedienen. Das Webformular und die QField-Vorlage werden aus derselben Felddefinition erzeugt; Fotos werden als relative Dateien geführt. Die Zuordnungen verändern den Messdatenabruf noch nicht automatisch.
 

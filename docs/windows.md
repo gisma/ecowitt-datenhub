@@ -47,8 +47,8 @@ Die Zugangseinstellungen liegen im Windows-Benutzerprofil unter `%LOCALAPPDATA%\
 
 1. Wähle **2 Station hinzufügen**.
 2. Der Hub zeigt die Geräte deines Kontos. Vergleiche Name und Gerätekennung mit Ecowitt und wähle die passende Nummer.
-3. Gib einen kurzen Verzeichnisnamen ein: Kleinbuchstaben, Zahlen und Bindestriche, z. B. `siefen-wiese`. Dieser Name bleibt für die Station erhalten.
-4. Gib den lesbaren Namen ein, z. B. `Siefen – Freifläche`.
+3. Gib einen kurzen Verzeichnisnamen aus Kleinbuchstaben, Zahlen und Bindestrichen ein. Ein synthetisches Beispiel ist `synthetische-pruefstation`. Dieser Name bleibt für die Station erhalten.
+4. Gib den lesbaren Namen ein. Ein synthetisches Beispiel ist `Synthetische Prüfstation`.
 5. Übernimm bei einer Station pro Gateway zunächst die Messgruppenauswahl `all`. Wenn ein Gateway Sensoren an verschiedenen räumlichen Standorten empfängt, muss ihre Aufteilung zuerst anhand der tatsächlichen Kanäle festgelegt werden; `all` ordnet nicht automatisch jeden Sensor einem Standort zu.
 
 Wiederhole den Schritt für jede Station. Die lesbaren Namen stehen danach in `config/stations.json`. Die Gerätekennungen bleiben in der lokalen Zugangskonfiguration. Die Stationskonfiguration kann auf GitHub versioniert werden, die Zugangskonfiguration nicht.
@@ -71,4 +71,4 @@ Wähle **4 Verfügbare Historie inkrementell ergänzen**. Beim Erstabruf werden 
 | Gerätezuordnung fehlt | Station lokal hinzufügen bzw. auf GitHub das Gerätezuordnungs-Secret ergänzen |
 | 0 Werte empfangen | Antwort wurde archiviert, enthält für das Zeitfenster aber keine nutzbaren historischen Zeitreihen; Zeitraum, Messgruppe und Cloudansicht prüfen |
 
-Die ersten technischen Tests sind lokal unter Linux ausgeführt. Eine Windows-Testmatrix liegt im Repo; ein erfolgreicher Lauf auf deinem Windows-Rechner wird erst nach tatsächlicher Ausführung bestätigt.
+Die automatischen Python- und JavaScript-Tests für `f97a95f` bestanden auch auf Windows-Runnern mit Python 3.11 und 3.13. Die interaktive Bedienung über `Start.cmd` und die QGIS-Installation auf einem konkreten Windows-Rechner sind separate Prüfungen. [GitHub-Testlauf](https://github.com/gisma/ecowitt-datenhub/actions/runs/47454968666).

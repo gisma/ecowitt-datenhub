@@ -80,14 +80,14 @@ Both the dashboard and the field form support **DE | EN** language switching. Th
 
 ## 5. Optional Google Drive backup (`rclone`)
 
-To mirror `data/` after each collection run and back up binary field photos outside Git:
-
-1. Create your own Google Cloud OAuth client ID for Google Drive and set the **Google OAuth consent screen publishing status to "In production"** (otherwise Google expires "Testing" refresh tokens after 7 days).
-2. Run `rclone config` locally to create a remote named `gdrive` (`type = drive`) using your OAuth client, then copy the resulting JSON token string (`rclone config dump`) into the GitHub Actions secret `RCLONE_CONFIG_GDRIVE_TOKEN` (never commit tokens to Git). When unset, the workflow skips the Google Drive step cleanly.
-3. Locally, sync reviewed field records and photos in one command:
+1. Run `rclone config` locally to create a Drive remote named `gdrive`. Use rclone's default OAuth client for the Actions workflow, which supplies the Drive type, scope and token. Store only the value of the remote's `token` setting in the Actions secret `RCLONE_CONFIG_GDRIVE_TOKEN`. When set, the workflow mirrors `data/` to `gdrive:ecowitt-datenhub-backup/data` after a successful Git save. [rclone Drive configuration](https://rclone.org/drive/).
+2. To mirror the original field recording and referenced photos separately, run the local field update with the photos available at their recorded relative paths.
    ```bash
    python -m ecowitt_hub sync-field --installation /path/to/feldaufnahme.gpkg --data-root /path/to/archive/data
    ```
+   This replaces the station's `installation.json` atomically and updates the media mirror if the remote is configured. The command writes the local archive file. A subsequent Git operation is needed to commit it.
+
+Both mirrors use `rclone sync`. Files missing from the source can be removed from the destination. Keep any historical copies separately. [rclone sync documentation](https://rclone.org/commands/rclone_sync/).
 
 ## Tests
 

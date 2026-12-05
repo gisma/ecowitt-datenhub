@@ -27,6 +27,8 @@ In den [Actions Secrets](https://github.com/gisma/ecowitt-datenhub/settings/secr
 
 **Actions → Check Ecowitt credentials → Run workflow** fragt lesend die Geräteliste ab und zeigt nur die Geräteanzahl. Dieser Test prüft noch keinen Messdatenabruf und keine Archivberechtigung.
 
+Zum Test einer konkreten Fassung den ausgewählten Branch und die Commit-ID des Laufs prüfen. Der Workflow **Tests** führt die Python- und JavaScript-Prüfungen auf Ubuntu und Windows mit synthetischen Daten aus. **Collect weather data** verwendet dagegen das konfigurierte private Archivziel. Ein manuell gestarteter **Publish public weather data** kann Release und Pages aktualisieren. [Verifizierte Läufe und Quellstände](pruefstand.md#gemergte-fassung-und-produktiver-betrieb).
+
 Quellen: [Ecowitt-Schlüssel](https://ecowitt-subgqs9hhsx.gorgias.help/en-US/how-do-i-find-my-app-and-api-keys-564812), [GitHub Secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
 ## 3. Die vier Stationen zuordnen
@@ -71,7 +73,7 @@ Der Abrufbericht liegt im privaten Datenrepository unter `data/reports/`. Die ö
 
 Der Zeitplan startet stündlich zur Minute 17. Alle Auflösungen bleiben getrennt: `5min`, `30min`, `4hour`, `1day`. Der bisherige Anschlusstag wird für verspätete Werte erneut geprüft; fehlende noch verfügbare Zeiträume werden nachgeholt. Ein Lauf bearbeitet höchstens 500 Historienanfragen.
 
-Teilfortschritt wird auch bei regulären Abruffehlern gesichert, die Action meldet den Fehler anschließend trotzdem. Ein abgebrochener oder fehlgeschlagener Sicherungsschritt bestätigt keinen dauerhaft gespeicherten Stand.
+Der Workflow versucht den Teilfortschritt auch bei einem fehlgeschlagenen Abrufschritt zu sichern. Anschließend meldet er den Abruffehler. Ein erfolgreicher Sicherungsschritt belegt, dass Git den Archivstand angenommen hat. Ob der Lauf neue Originaldateien hinzugefügt hat, lässt sich am Archivcommit prüfen.
 
 Das private Datenrepository speichert die Archivdateien direkt unter `data/`:
 
@@ -87,7 +89,7 @@ data/
     installation.json          geprüfte Feldaufnahme ohne Binärfotos (mit SHA-256-Fotoprüfsummen)
 ```
 
-Bereits gesicherte Dateien unter `raw/` dürfen nicht verändert und Archivdateien nicht gelöscht werden. Binäre Bilddateien (`.jpg`, `.jpeg`, `.png`, `.webp`, `.heic`, `.heif`, `.tif`, `.tiff`) werden in `data/` ausdrücklich abgewiesen, damit das Git-Repository über 5 Jahre schlank bleibt. Ist das optionale Secret `RCLONE_CONFIG_GDRIVE_TOKEN` gesetzt, spiegelt der Workflow nach erfolgreicher Git-Sicherung zusätzlich `$RUNNER_TEMP/archive/data` per `rclone sync` nach `gdrive:ecowitt-datenhub-backup/data` (ohne gesetztes Secret wird der Schritt sauber übersprungen). Für die einmalige Google-OAuth-Einrichtung den OAuth-Zustimmungsbildschirm (**OAuth consent screen**) in der Google Cloud Console unbedingt auf **„In production“** stellen, da Refresh-Tokens im Status „Testing“ nach 7 Tagen ablaufen.
+Der Sicherungsschritt weist Änderungen an bereits gesicherten Dateien unter `raw/` und Löschungen von Archivdateien ab. Die Prüfung erlaubt im Feldaufnahmeordner ausschließlich `installation.json`. Ist `RCLONE_CONFIG_GDRIVE_TOKEN` gesetzt, spiegelt der Workflow nach erfolgreicher Git-Sicherung zusätzlich `$RUNNER_TEMP/archive/data` mit `rclone sync` nach `gdrive:ecowitt-datenhub-backup/data`. Bei leerem Secret wird der Schritt übersprungen. Dieser Arbeitsbestand enthält Dateinamen und Prüfsummen von Feldfotos. Die Originalfotos werden über den separaten lokalen Feldabgleich gespiegelt. [Drive-Einrichtung und Feldsynchronisation](sqlite.md#feldaufnahmen-übernehmen-und-medien-via-rclone-sichern).
 
 GitHub-Zeitpläne können sich verzögern oder ausfallen. Bereits aus der Cloud entfernte Messwerte lassen sich nicht nachholen. [Zeitpläne](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 
